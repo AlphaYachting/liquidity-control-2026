@@ -1,0 +1,38 @@
+{
+  "name": "Monats\u00fcbertrag Probelauf",
+  "description": "Probelauf des Monats\u00fcbertrags der Verrechnungsplanung: rechnet aus, was \u00fcbertragen, nachgezogen oder zur Pr\u00fcfung vorgelegt w\u00fcrde, und schreibt nichts. Nur zum Testen per \u201eJetzt ausf\u00fchren\u201c.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "schedule_mode": "one_time",
+      "one_time_date": "2026-12-02T22:00:00Z"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "monatsuebertrag_probelauf",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "probelauf": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "abrechnungUebertrag",
+            "args": {
+              "aktion": "lauf",
+              "probelauf": true
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Probelauf ohne Schreiben"
+          }
+        }
+      }
+    ]
+  }
+}
