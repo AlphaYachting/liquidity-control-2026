@@ -1,0 +1,39 @@
+{
+  "name": "Monats\u00fcbertrag Abrechnungsplanung",
+  "description": "T\u00e4glich nach dem sevDesk-Abgleich: nicht verrechnete Planungen aus Vormonaten wandern in den laufenden Monat (mit \u201e\u21b7 aus \u2026\u201c), Planungen mit verrechneter Anweisung werden auf \u201everrechnet\u201c nachgezogen. Zweifelsf\u00e4lle (Auftrag voll verrechnet, AB abgeschlossen, Rechnung \u00fcber denselben Betrag) bleiben liegen und stehen im Abrechnungsforecast unter \u201eZu pr\u00fcfen\u201c. Betr\u00e4ge, Rechnungen und sevDesk bleiben unber\u00fchrt; jede \u00c4nderung steht im \u00c4nderungsprotokoll.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "schedule_mode": "recurring",
+      "cron_expression": "15 5 * * *",
+      "timezone": "UTC"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "monatsuebertrag_abrechnungsplanung",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "uebertrag": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "abrechnungUebertrag",
+            "args": {
+              "aktion": "lauf"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Monats\u00fcbertrag",
+            "description": "\u00dcbertrag und Status nachziehen"
+          }
+        }
+      }
+    ]
+  }
+}
