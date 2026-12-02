@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { format, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { verlaufListe } from '@/lib/billing/uebertrag';
 
 const MONTHS_FORWARD = 12;
 
@@ -77,11 +78,13 @@ export default function VarianceAnalysis() {
     return months.map(month => {
       // ── GEPLANT: PM-Abrechnungsplanung (MonthlyBillingPlan) für diesen planning_month ──
       // Das ist der Umsatz, den die PMs für den Monat zur Verrechnung eingeplant hatten.
-      const plannedItems = filteredPlans.filter(p => p.planning_month === month && p.billing_status !== 'cancelled');
+      // Monatsübertrag (02.12.2026): eine nicht verrechnete Planung zählt in jedem Monat als geplant,
+      // durch den sie gewandert ist — sonst sähe der Vormonat besser aus, als er war.
+      const plannedItems = filteredPlans.filter(p => (p.planning_month === month || verlaufListe(p).includes(month)) && p.billing_status !== 'cancelled');
       const planned = plannedItems.reduce((s, p) => s + (Number(p.planned_amount_net) || 0), 0);
 
       // ── DAVON ABGERECHNET: geplante Positionen, die tatsächlich abgerechnet wurden ──
-      const realizedItems = plannedItems.filter(p => p.billing_status === 'invoiced');
+      const realizedItems = plannedItems.filter(p => p.planning_month === month && p.billing_status === 'invoiced');
       const realized = realizedItems.reduce((s, p) => s + (Number(p.planned_amount_net) || 0), 0);
 
       // Abweichung = realisierte Planung gegenüber geplanter Planung

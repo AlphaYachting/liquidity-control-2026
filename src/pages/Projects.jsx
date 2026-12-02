@@ -178,7 +178,7 @@ export default function Projects() {
   const getPlannedForMonth = (month) => {
     let total = 0;
     billingPlans
-      .filter(p => p.planning_month === month && !['invoiced','postponed','on_hold'].includes(planStatus(p)))
+      .filter(p => p.planning_month === month && !['invoiced','postponed','on_hold','cancelled'].includes(planStatus(p)))
       .forEach(p => total += Number(p.planned_amount_net) || 0);
     // From BillingInstructions planned for that month (not already in a plan, not yet invoiced)
     billingInstructions.filter(i => {
@@ -239,7 +239,7 @@ export default function Projects() {
     const map = {};
     projects.forEach(p => {
       const plans = (plansByProject[p.id] || []).filter(pl =>
-        pl.planning_month === currentMonth && !['invoiced','postponed','on_hold'].includes(planStatus(pl)) && (Number(pl.planned_amount_net) || 0) > 0
+        pl.planning_month === currentMonth && !['invoiced','postponed','on_hold','cancelled'].includes(planStatus(pl)) && (Number(pl.planned_amount_net) || 0) > 0
       );
       map[p.id] = plans.reduce((s, pl) => s + (Number(pl.planned_amount_net) || 0), 0);
     });
@@ -431,7 +431,7 @@ export default function Projects() {
     }},
     // 4. Erwartung dieser Monat
     { key: '_curPlan', label: 'Erwartung d. Monat', width: '130px', render: (_, row) => {
-      const plans = (plansByProject[row.id] || []).filter(p => p.planning_month === currentMonth && !['invoiced','postponed'].includes(planStatus(p)) && (Number(p.planned_amount_net) || 0) > 0);
+      const plans = (plansByProject[row.id] || []).filter(p => p.planning_month === currentMonth && !['invoiced','postponed','cancelled'].includes(planStatus(p)) && (Number(p.planned_amount_net) || 0) > 0);
       const risk = row.risk_status;
       const amtColor = risk === 'critical' ? 'text-red-800 font-bold'
         : risk === 'high' ? 'text-red-600 font-semibold'

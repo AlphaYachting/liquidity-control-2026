@@ -525,7 +525,7 @@ export default function BillingInstructionWizard({
 
   // Offene Planungen dieses Projekts (noch ohne Anweisung, nicht verrechnet)
   const offenePlaene = useMemo(() => projektPlaene
-    .filter(p => !p.linked_billing_instruction_id && p.billing_status !== 'invoiced' && (Number(p.planned_amount_net) || 0) > 0)
+    .filter(p => !p.linked_billing_instruction_id && !['invoiced', 'cancelled'].includes(p.billing_status) && (Number(p.planned_amount_net) || 0) > 0)
     .sort((a, b) => (a.planning_month || '').localeCompare(b.planning_month || '')), [projektPlaene]);
   // Vorschlag nur bei eindeutigem Treffer (genau eine Planung mit gleichem Betrag, ±1 €)
   const planVorschlag = useMemo(() => {

@@ -5,7 +5,7 @@ import { Download } from 'lucide-react';
 const PLAN_STATUS_LABELS = {
   open: 'offen', planned: 'geplant', in_review: 'in Prüfung',
   ready_for_invoice: 'bereit', sent_to_backoffice: 'in Verrechnung',
-  invoiced: 'verrechnet', postponed: 'verschoben', on_hold: 'on hold',
+  invoiced: 'verrechnet', postponed: 'verschoben', on_hold: 'on hold', cancelled: 'entfällt',
 };
 const INSTR_STATUS_LABELS = {
   draft: 'Entwurf', ready_for_backoffice: 'Bereit', sent_to_backoffice: 'Gesendet',
@@ -55,6 +55,7 @@ export default function BillingMonthXlsExport({ monthStr, monthLabel, instructio
         'Netto': Number(p.planned_amount_net) || 0,
         'Brutto': Number(p.planned_amount_gross) || 0,
         'Status': PLAN_STATUS_LABELS[p.billing_status] || p.billing_status || '',
+        'Ursprünglich geplant': p.postponed_from_month || '',
         'Anweisung erstellt': p.linked_billing_instruction_id ? 'ja' : 'nein',
         'Anweisungsdatum': linked?.planned_invoice_date || '',
         'Grund': p.invoice_reason || p.internal_note || '',
@@ -64,7 +65,7 @@ export default function BillingMonthXlsExport({ monthStr, monthLabel, instructio
       'Kunde': 'SUMME', 'Projekt': '', 'Typ': '', '%': '',
       'Netto': plans.reduce((s, p) => s + (Number(p.planned_amount_net) || 0), 0),
       'Brutto': plans.reduce((s, p) => s + (Number(p.planned_amount_gross) || 0), 0),
-      'Status': '', 'Anweisung erstellt': '', 'Anweisungsdatum': '', 'Grund': '',
+      'Status': '', 'Ursprünglich geplant': '', 'Anweisung erstellt': '', 'Anweisungsdatum': '', 'Grund': '',
     });
 
     const wsInstr = XLSX.utils.json_to_sheet(instrRows);
