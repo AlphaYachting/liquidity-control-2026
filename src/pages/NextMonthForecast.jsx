@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { CalendarCheck, FileText, Circle } from 'lucide-react';
 import PageHeader from '@/components/shared/PageHeader';
@@ -12,8 +12,11 @@ import ProjectDetailSlideOver from '@/components/projects/ProjectDetailSlideOver
 import BillingMonthXlsExport from '@/components/forecast/BillingMonthXlsExport';
 import { invoicedKpi, instructionsWithoutProof } from '@/lib/forecastInvoicedKpi';
 import AnweisungOhneBelegHinweis from '@/components/forecast/AnweisungOhneBelegHinweis';
-import { wirksamerPlanStatus } from '@/lib/billing/planFolgt';
+import { wirksamerPlanStatus, abrechnungNeuLaden } from '@/lib/billing/planFolgt';
 import { anweisungsStand, rechnungZuAnweisung } from '@/lib/billing/anweisungsStand';
+import UebertragPanel from '@/components/forecast/UebertragPanel';
+import { uebertragEtikett, istUebertragen } from '@/lib/billing/uebertrag';
+import { useZugriff } from '@/lib/useZugriff';
 
 const WORK_STATUS_COLORS = {
   not_started: 'bg-gray-100 text-gray-600',
@@ -33,25 +36,50 @@ const READINESS_COLORS = {
 export default function NextMonthForecast() {
   const [filters, setFilters] = useState({ responsible: '', customer: '' });
   const [slideOverProjectId, setSlideOverProjectId] = useState(null);
+  const queryClient = useQueryClient();
+  const { darf } = useZugriff();
 
+  // Monate vorab (für die Abfrage der Planungen)
+  const heute = new Date();
+  const monatJetzt = `${heute.getFullYear()}-${String(heute.getMonth() + 1).padStart(2, '0')}`;
+  const monatDanach = (() => {
+    const d = new Date(heute.getFullYear(), heute.getMonth() + 1, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  })();
+
+  // Ausdrückliche Obergrenzen statt Standardlänge — die Seite muss alle Datensätze sehen (02.12.2026)
   const { data: blocks = [], isLoading: blocksLoading } = useQuery({
-    queryKey: ['billingBlocks'], queryFn: () => base44.entities.ProjectBillingBlock.list()
+    queryKey: ['billingBlocks', 'alle'], queryFn: () => base44.entities.ProjectBillingBlock.list('-created_date', 2000)
   });
   const { data: invoices = [], isLoading: invoicesLoading } = useQuery({
-    queryKey: ['invoiceRecords'], queryFn: () => base44.entities.InvoiceRecord.list()
+    queryKey: ['invoiceRecords', 'alle'], queryFn: () => base44.entities.InvoiceRecord.list('-invoice_date', 5000)
   });
   const { data: orders = [] } = useQuery({
-    queryKey: ['confirmedOrders'], queryFn: () => base44.entities.ConfirmedOrder.list()
+    queryKey: ['confirmedOrders', 'alle'], queryFn: () => base44.entities.ConfirmedOrder.list('-created_date', 2000)
   });
   const { data: instructions = [], isLoading: instructionsLoading } = useQuery({
-    queryKey: ['billingInstructions'], queryFn: () => base44.entities.BillingInstruction.list()
+    queryKey: ['billingInstructions', 'alle'], queryFn: () => base44.entities.BillingInstruction.list('-created_date', 2000)
   });
   const { data: projects = [] } = useQuery({
-    queryKey: ['projects'], queryFn: () => base44.entities.LiquidityProject.list()
+    queryKey: ['projects', 'alle'], queryFn: () => base44.entities.LiquidityProject.list('-created_date', 2000)
   });
   const { data: billingPlans = [], isLoading: plansLoading } = useQuery({
-    queryKey: ['monthlyBillingPlansAll'], queryFn: () => base44.entities.MonthlyBillingPlan.list()
+    queryKey: ['monthlyBillingPlansAll', 'forecast', monatJetzt],
+    queryFn: () => base44.entities.MonthlyBillingPlan.filter({ planning_month: { $in: [monatJetzt, monatDanach] } }, '-updated_date', 1000)
   });
+
+  // Monatsübertrag: was aus Vormonaten offen ist, zur Prüfung liegt oder ruht — dieselbe Regel wie der tägliche Lauf
+  const { data: stand, isLoading: standLaedt, error: standFehler, refetch: standNeu } = useQuery({
+    queryKey: ['abrechnungUebertrag', 'stand'],
+    queryFn: async () => (await base44.functions.invoke('abrechnungUebertrag', { aktion: 'stand' })).data,
+    staleTime: 60 * 1000,
+  });
+  const uebertragAktion = async (payload) => {
+    await base44.functions.invoke('abrechnungUebertrag', payload);
+    abrechnungNeuLaden(queryClient);
+    queryClient.invalidateQueries({ queryKey: ['billingInstructions'] });
+    await standNeu();
+  };
 
   const isLoading = blocksLoading || invoicesLoading || instructionsLoading || plansLoading;
 
@@ -76,7 +104,13 @@ export default function NextMonthForecast() {
     const month = i.planned_invoice_date.substring(0, 7);
     return (month === curMonthStr || month === nextMonthStr) && ACTIVE_STATUSES.includes(i.status);
   });
-  const curMonthInstructions = allForecastInstructions.filter(i => i.planned_invoice_date?.substring(0, 7) === curMonthStr);
+  // Monatsübertrag: offene Anweisungen aus Vormonaten stehen im laufenden Monat (ihr Datum bleibt unverändert)
+  const offenSeitIds = new Set((stand?.anweisungen_offen || []).map(a => a.id));
+  const anweisungenAusVormonaten = instructions.filter(i => offenSeitIds.has(i.id));
+  const curMonthInstructions = [
+    ...allForecastInstructions.filter(i => i.planned_invoice_date?.substring(0, 7) === curMonthStr),
+    ...anweisungenAusVormonaten,
+  ];
   const nextMonthInstructions = allForecastInstructions.filter(i => i.planned_invoice_date?.substring(0, 7) === nextMonthStr);
 
   // Blocks für aktuellen Monat (aus DB direkt filtern)
@@ -178,7 +212,7 @@ export default function NextMonthForecast() {
   const PLAN_STATUS_LABELS = {
     open: 'offen', planned: 'geplant', in_review: 'in Prüfung',
     ready_for_invoice: 'bereit', sent_to_backoffice: 'in Verrechnung',
-    invoiced: '✓ verrechnet', postponed: 'verschoben', on_hold: 'on hold',
+    invoiced: '✓ verrechnet', postponed: 'verschoben', on_hold: 'on hold', cancelled: 'entfällt',
   };
   const PLAN_STATUS_COLORS = {
     open: 'bg-slate-100 text-slate-600', planned: 'bg-blue-100 text-blue-700',
@@ -228,14 +262,16 @@ export default function NextMonthForecast() {
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <KpiCard title="Rechnungsplanung" value={formatCurrency(totalCurPlansNet)} variant="info"
-            subtitle={`${curMonthPlans.length} geplante Abrechnungen`} />
+            subtitle={`${curMonthPlans.length} geplante Abrechnungen${curMonthPlans.some(istUebertragen)
+              ? ` · davon Übertrag ${formatCurrency(curMonthPlans.filter(istUebertragen).reduce((s, p) => s + (Number(p.planned_amount_net) || 0), 0))}`
+              : ''}`} />
           <KpiCard title="Noch nicht angewiesen" value={formatCurrency(
             curMonthPlans.filter(nochNichtAngewiesen)
               .reduce((s, p) => s + (Number(p.planned_amount_net) || 0), 0)
           )} variant="warning"
             subtitle={`${curMonthPlans.filter(nochNichtAngewiesen).length} Einträge offen`} />
           <KpiCard title="Abrechnungsanweisungen" value={formatCurrency(totalCurInstructionNet)} variant="info"
-            subtitle={`${curMonthInstructions.length} Anweisung(en)`} />
+            subtitle={`${curMonthInstructions.length} Anweisung(en)${anweisungenAusVormonaten.length ? ` · davon ${anweisungenAusVormonaten.length} aus Vormonaten` : ''}`} />
           <KpiCard title="Bereits verrechnet" value={formatCurrency(curInvoiced.amount)} variant="success"
             subtitle={`${curInvoiced.count} sevDesk-Rechnung(en)`} />
         </div>
@@ -268,6 +304,9 @@ export default function NextMonthForecast() {
       </div>
 
       <AnweisungOhneBelegHinweis instructions={ohneBeleg} />
+
+      <UebertragPanel stand={stand} isLoading={standLaedt} error={standFehler} onRetry={() => standNeu()}
+        darfAendern={darf('fuehrung')} onAktion={uebertragAktion} getMonthLabel={getMonthLabel} />
 
       {/* Filters */}
       <div className="flex gap-3 flex-wrap">
@@ -317,7 +356,12 @@ export default function NextMonthForecast() {
                     <td className="p-3"><Badge className="text-xs bg-blue-100 text-blue-700">{INVOICE_TYPE_LABELS[instr.invoice_type] || instr.invoice_type}</Badge></td>
                     <td className="p-3 text-right font-semibold">{formatCurrency(instr.instruction_amount_net)}</td>
                     <td className="p-3"><Badge className={`text-xs ${STATUS_COLORS[instr.status] || 'bg-gray-100 text-gray-600'}`}>{{ draft:'Entwurf', ready_for_backoffice:'Bereit', sent_to_backoffice:'Gesendet', invoice_created:'✓ Rechnung erstellt', paid:'✓ Bezahlt' }[instr.status] || instr.status}</Badge></td>
-                    <td className="p-3 text-sm">{instr.planned_invoice_date || '—'}</td>
+                    <td className="p-3 text-sm">
+                      {instr.planned_invoice_date || '—'}
+                      {offenSeitIds.has(instr.id) && (
+                        <Badge className="ml-1 text-xs py-0 bg-orange-100 text-orange-700">offen seit {getMonthLabel(instr.planned_invoice_date.slice(0, 7))}</Badge>
+                      )}
+                    </td>
                     <td className="p-3 text-xs text-muted-foreground max-w-[200px] truncate">{instr.invoice_instruction_text || instr.invoice_reason || '—'}</td>
                   </tr>
                 );
@@ -361,6 +405,11 @@ export default function NextMonthForecast() {
                     <td className="p-3">
                       <p className="font-medium">{proj?.customer || plan.assigned_pm || '—'}</p>
                       <p className="text-xs text-muted-foreground truncate max-w-[180px]">{proj?.project_name || '—'}</p>
+                      {istUebertragen(plan) && (
+                        <Badge className="mt-1 text-xs py-0 bg-orange-100 text-orange-700" title={plan.uebertragen_am ? `übertragen am ${plan.uebertragen_am.slice(0, 10)}` : ''}>
+                          {uebertragEtikett(plan, getMonthLabel)}
+                        </Badge>
+                      )}
                     </td>
                     <td className="p-3">
                       <Badge className="text-xs bg-blue-100 text-blue-700">
@@ -450,7 +499,12 @@ export default function NextMonthForecast() {
                         {{ draft:'Entwurf', ready_for_backoffice:'Bereit', sent_to_backoffice:'Gesendet', invoice_created:'✓ Rechnung erstellt', paid:'✓ Bezahlt' }[instr.status] || instr.status}
                       </Badge>
                     </td>
-                    <td className="p-3 text-sm">{instr.planned_invoice_date || '—'}</td>
+                    <td className="p-3 text-sm">
+                      {instr.planned_invoice_date || '—'}
+                      {offenSeitIds.has(instr.id) && (
+                        <Badge className="ml-1 text-xs py-0 bg-orange-100 text-orange-700">offen seit {getMonthLabel(instr.planned_invoice_date.slice(0, 7))}</Badge>
+                      )}
+                    </td>
                     <td className="p-3 text-xs text-muted-foreground max-w-[200px] truncate">{instr.invoice_instruction_text || instr.invoice_reason || '—'}</td>
                   </tr>
                 );
@@ -494,6 +548,11 @@ export default function NextMonthForecast() {
                     <td className="p-3">
                       <p className="font-medium">{proj?.customer || plan.assigned_pm || '—'}</p>
                       <p className="text-xs text-muted-foreground truncate max-w-[180px]">{proj?.project_name || '—'}</p>
+                      {istUebertragen(plan) && (
+                        <Badge className="mt-1 text-xs py-0 bg-orange-100 text-orange-700" title={plan.uebertragen_am ? `übertragen am ${plan.uebertragen_am.slice(0, 10)}` : ''}>
+                          {uebertragEtikett(plan, getMonthLabel)}
+                        </Badge>
+                      )}
                     </td>
                     <td className="p-3">
                       <Badge className="text-xs bg-amber-100 text-amber-700">
