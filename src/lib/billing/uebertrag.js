@@ -17,7 +17,7 @@ export const istUebertragen = (plan) => verlaufListe(plan).length > 0;
 export function uebertragEtikett(plan, monatLabel) {
   const verlauf = verlaufListe(plan);
   if (!verlauf.length) return null;
-  const kurz = (ym) => (monatLabel(ym) || ym).split(' ')[0];
+  const kurz = (ym) => monatLabel(ym) || ym;
   if (verlauf.length === 1) return `↷ aus ${kurz(verlauf[0])}`;
   const seit = plan.postponed_from_month || verlauf[0];
   return `↷ seit ${kurz(seit)} · ${verlauf.length + 1}. Monat`;
