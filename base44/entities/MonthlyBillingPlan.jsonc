@@ -1,78 +1,24 @@
 {
   "name": "MonthlyBillingPlan",
-  "type": "object",
   "properties": {
-    "project_id": {
+    "assigned_pm": {
       "type": "string"
     },
-    "confirmed_order_id": {
-      "type": "string"
+    "awork_progress_percent": {
+      "default": 0,
+      "type": "number"
     },
     "billing_block_id": {
       "type": "string"
     },
-    "planning_month": {
-      "type": "string",
-      "description": "YYYY-MM"
-    },
-    "planning_type": {
-      "type": "string",
-      "enum": [
-        "current_month",
-        "next_month",
-        "future_month"
-      ],
-      "default": "next_month"
-    },
-    "planned_invoice_type": {
-      "type": "string",
-      "enum": [
-        "AZ",
-        "TR",
-        "ER"
-      ],
-      "default": "TR",
-      "description": "AZ=Anzahlung, TR=Teilrechnung, ER=Schlussrechnung"
-    },
-    "planned_percent": {
-      "type": "number",
-      "default": 0,
-      "description": "Additional % to invoice (not cumulative)"
-    },
-    "planned_amount_net": {
-      "type": "number",
-      "default": 0
-    },
-    "planned_amount_gross": {
-      "type": "number",
-      "default": 0
-    },
-    "awork_progress_percent": {
-      "type": "number",
-      "default": 0
-    },
-    "real_progress_checked": {
-      "type": "boolean",
-      "default": false
-    },
-    "real_progress_percent": {
-      "type": "number",
-      "default": 0
-    },
-    "progress_difference_reason": {
-      "type": "string"
-    },
     "billing_progress_percent": {
-      "type": "number",
       "default": 0,
-      "description": "Already invoiced % of total order"
-    },
-    "payment_progress_percent": {
-      "type": "number",
-      "default": 0
+      "description": "Already invoiced % of total order",
+      "type": "number"
     },
     "billing_status": {
-      "type": "string",
+      "default": "planned",
+      "description": "cancelled = entf\u00e4llt (Grund in entfaellt_grund)",
       "enum": [
         "open",
         "planned",
@@ -81,46 +27,26 @@
         "sent_to_backoffice",
         "invoiced",
         "postponed",
-        "on_hold"
+        "on_hold",
+        "cancelled"
       ],
-      "default": "planned"
+      "type": "string"
+    },
+    "confirmed_order_id": {
+      "type": "string"
     },
     "current_month_checked": {
-      "type": "boolean",
-      "default": false
+      "default": false,
+      "type": "boolean"
     },
-    "next_month_checked": {
-      "type": "boolean",
-      "default": false
-    },
-    "invoice_reason": {
+    "entfaellt_grund": {
+      "description": "Begr\u00fcndung bei Status cancelled (entf\u00e4llt)",
       "type": "string"
     },
     "internal_note": {
       "type": "string"
     },
-    "review_deadline": {
-      "type": "string",
-      "format": "date"
-    },
-    "reminder_date": {
-      "type": "string",
-      "format": "date"
-    },
-    "reminder_reason": {
-      "type": "string"
-    },
-    "reminder_status": {
-      "type": "string",
-      "enum": [
-        "open",
-        "checked",
-        "postponed",
-        "converted_to_instruction"
-      ],
-      "default": "open"
-    },
-    "assigned_pm": {
+    "invoice_reason": {
       "type": "string"
     },
     "linked_billing_instruction_id": {
@@ -129,19 +55,125 @@
     "linked_invoice_id": {
       "type": "string"
     },
-    "postponed_from_month": {
-      "type": "string",
-      "description": "YYYY-MM \u2014 urspr\u00fcnglicher Planungsmonat vor der ersten Verschiebung"
+    "next_month_checked": {
+      "default": false,
+      "type": "boolean"
+    },
+    "payment_progress_percent": {
+      "default": 0,
+      "type": "number"
+    },
+    "planned_amount_gross": {
+      "default": 0,
+      "type": "number"
+    },
+    "planned_amount_net": {
+      "default": 0,
+      "type": "number"
+    },
+    "planned_invoice_type": {
+      "default": "TR",
+      "description": "AZ=Anzahlung, TR=Teilrechnung, ER=Schlussrechnung",
+      "enum": [
+        "AZ",
+        "TR",
+        "ER"
+      ],
+      "type": "string"
+    },
+    "planned_percent": {
+      "default": 0,
+      "description": "Additional % to invoice (not cumulative)",
+      "type": "number"
+    },
+    "planning_month": {
+      "description": "YYYY-MM",
+      "type": "string"
+    },
+    "planning_type": {
+      "default": "next_month",
+      "enum": [
+        "current_month",
+        "next_month",
+        "future_month"
+      ],
+      "type": "string"
     },
     "postpone_reason": {
-      "type": "string",
-      "description": "Verschiebungsgrund der letzten Verschiebung"
+      "description": "Verschiebungsgrund der letzten Verschiebung",
+      "type": "string"
+    },
+    "postponed_from_month": {
+      "description": "YYYY-MM \u2014 urspr\u00fcnglicher Planungsmonat vor der ersten Verschiebung",
+      "type": "string"
+    },
+    "progress_difference_reason": {
+      "type": "string"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "pruefen_erledigt_am": {
+      "description": "Ein Mensch hat den Pr\u00fcffall entschieden \u2014 danach keine erneute Vorlage",
+      "format": "date-time",
+      "type": "string"
+    },
+    "pruefen_erledigt_von": {
+      "type": "string"
+    },
+    "pruefen_grund": {
+      "description": "Grund, aus dem der Monats\u00fcbertrag die Planung zur Pr\u00fcfung vorgelegt hat (beim Entscheiden festgehalten)",
+      "type": "string"
+    },
+    "real_progress_checked": {
+      "default": false,
+      "type": "boolean"
+    },
+    "real_progress_percent": {
+      "default": 0,
+      "type": "number"
+    },
+    "reminder_date": {
+      "format": "date",
+      "type": "string"
+    },
+    "reminder_reason": {
+      "type": "string"
+    },
+    "reminder_status": {
+      "default": "open",
+      "enum": [
+        "open",
+        "checked",
+        "postponed",
+        "converted_to_instruction"
+      ],
+      "type": "string"
+    },
+    "review_deadline": {
+      "format": "date",
+      "type": "string"
+    },
+    "uebertrag_anzahl": {
+      "default": 0,
+      "description": "Wie oft die Planung in einen sp\u00e4teren Monat gewandert ist",
+      "type": "number"
+    },
+    "uebertrag_verlauf": {
+      "description": "JSON-Liste der Monate (YYYY-MM), aus denen die Planung nicht verrechnet weitergewandert ist \u2014 Monats\u00fcbertrag und h\u00e4ndisches Verschieben",
+      "type": "string"
+    },
+    "uebertragen_am": {
+      "description": "Zeitpunkt des letzten \u00dcbertrags",
+      "format": "date-time",
+      "type": "string"
     }
   },
   "required": [
     "project_id",
     "planning_month"
   ],
+  "type": "object",
   "rls": {
     "create": null,
     "read": null,
