@@ -44,6 +44,18 @@ export default async function (req) {
       const daten = await ladeDaten(db);
       const ergebnis = berechneUebertrag(daten, monat);
       if (aktion === 'stand' || body.probelauf) {
+        // Probelauf aus dem Workflow: Ergebnis ins Änderungsprotokoll, weil der Lauf selbst keine Ausgabe zeigt
+        if (aktion === 'lauf' && body.ergebnis_protokollieren) {
+          const kurz = (l) => l.map((x) => [x.id, x.kunde, x.monat, x.betrag, x.grund || x.status, x.rechnung_nummer || x.hinweis || '']);
+          await db.AuditLog.create({
+            action: 'scenario_run', entity_type: 'MonthlyBillingPlan', entity_id: 'monatsuebertrag_probelauf', user_email: wer,
+            details: `Probelauf ${monat}: summen ${JSON.stringify(ergebnis.summen)}, leer ${ergebnis.leer}`,
+            new_value: JSON.stringify({
+              nachziehen: kurz(ergebnis.nachziehen), uebertragen: kurz(ergebnis.uebertragen), pruefen: kurz(ergebnis.pruefen),
+              ruhend: kurz(ergebnis.ruhend), anweisungen_offen: kurz(ergebnis.anweisungen_offen), anweisungen_pruefen: kurz(ergebnis.anweisungen_pruefen),
+            }),
+          }).catch(() => {});
+        }
         return Response.json({ ok: true, probelauf: true, ...ergebnis });
       }
       const protokoll = await uebertragAnwenden(db, daten, ergebnis, { wer, jetzt });

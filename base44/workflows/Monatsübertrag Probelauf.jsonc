@@ -33,7 +33,8 @@
             "function_name": "abrechnungUebertrag",
             "args": {
               "aktion": "lauf",
-              "probelauf": true
+              "probelauf": true,
+              "ergebnis_protokollieren": true
             }
           },
           "then": "end",
