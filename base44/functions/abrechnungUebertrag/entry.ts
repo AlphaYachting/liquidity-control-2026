@@ -13,7 +13,8 @@ import { planFolgtAnweisung } from '../../shared/billingFollow.js';
 //   ist_verrechnet  { plan_id, rechnung_id?, grund_text? } | { anweisung_id, rechnung_id }   (Führung)
 //   doch_uebertragen { plan_id, grund_text? }                                              (Führung)
 //   entfaellt       { plan_id | anweisung_id, grund, grund_text? }                          (Führung)
-// Beträge, Rechnungen und sevDesk werden nie verändert. Jede Änderung steht im Änderungsprotokoll (AuditLog).
+// Beträge, Rechnungen und sevDesk werden nie verändert. Jede Änderung steht im Änderungsprotokoll (AuditLog)
+// mit altem und neuem Stand — darüber lässt sich jede Änderung zurückverfolgen.
 
 async function istFuehrung(db, user) {
   if (user.role === 'admin') return true;
