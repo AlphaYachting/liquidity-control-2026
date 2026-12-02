@@ -5,8 +5,17 @@
     "condition": null,
     "config": {
       "trigger_type": "scheduled",
+      "events": [],
       "schedule_mode": "one_time",
-      "one_time_date": "2027-12-31T23:00:00Z"
+      "cron_expression": null,
+      "one_time_date": "2027-12-31T23:00:00Z",
+      "timezone": "UTC",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
     }
   },
   "definition": {
