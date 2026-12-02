@@ -133,21 +133,23 @@ export function berechneUebertrag(daten, monat) {
   };
 
   // Regeln 3–5: Hinweis, dass schon verrechnet oder erledigt sein könnte
+  // Liefert immer auch die passende freie Rechnung, falls es eine gibt — für „Ist verrechnet“ mit einem Klick.
   const zweifel = (projektId, betrag, ursprungMonat, eigene) => {
     if (!projektId) return null;
     const f = fin(projektId);
-    if (f.auftrag > 0 && f.verrechnet >= f.auftrag - 1) {
-      return { art: 'voll_verrechnet', text: `Auftrag voll verrechnet (${eur(f.verrechnet)} von ${eur(f.auftrag)} netto)` };
-    }
-    if (f.auftraege.length && f.auftraege.every((o) => ['completed', 'cancelled'].includes(o.status))) {
-      return { art: 'ab_abgeschlossen', text: `Auftragsbestätigung abgeschlossen, laut Rechnungen noch ${eur(f.offen)} netto offen` };
-    }
     const ab = `${monatPlus(ursprungMonat, -1)}-01`;
     const treffer = f.rechnungen
       .filter((r) => Math.abs(num(r.net_amount) - betrag) <= 1 && (r.invoice_date || '') >= ab && rechnungFrei(r, eigene))
       .sort((a, b) => (a.invoice_date || '').localeCompare(b.invoice_date || ''));
-    if (treffer.length) {
-      const r = treffer[0];
+    const r = treffer[0] || null;
+    const mitRechnung = r ? `; passende Rechnung ${r.invoice_number || '—'} vom ${datumDe(r.invoice_date)}` : '';
+    if (f.auftrag > 0 && f.verrechnet >= f.auftrag - 1) {
+      return { art: 'voll_verrechnet', text: `Auftrag voll verrechnet (${eur(f.verrechnet)} von ${eur(f.auftrag)} netto)${mitRechnung}`, rechnung_id: r?.id || null };
+    }
+    if (f.auftraege.length && f.auftraege.every((o) => ['completed', 'cancelled'].includes(o.status))) {
+      return { art: 'ab_abgeschlossen', text: `Auftragsbestätigung abgeschlossen, laut Rechnungen noch ${eur(f.offen)} netto offen${mitRechnung}`, rechnung_id: r?.id || null };
+    }
+    if (r) {
       return { art: 'gleicher_betrag', text: `Rechnung ${r.invoice_number || '—'} vom ${datumDe(r.invoice_date)} über denselben Betrag`, rechnung_id: r.id };
     }
     return null;
