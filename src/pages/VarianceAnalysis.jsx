@@ -121,7 +121,7 @@ export default function VarianceAnalysis() {
     <div className="space-y-6">
       <PageHeader
         title="Abweichungsanalyse"
-        subtitle="Plan-Soll/Ist aus dem Projektcockpit: geplante vs. tatsächlich abgerechnete Planung"
+        subtitle="Plan-Soll/Ist aus dem Projektcockpit: geplante vs. tatsächlich abgerechnete Planung · übertragene Planungen zählen in jedem Monat, den sie durchlaufen haben"
         icon={BarChart2}
         actions={
           <div className="flex items-center gap-3">

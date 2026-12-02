@@ -15,6 +15,7 @@ import GenerateBillingReasonButton from '@/components/billing/GenerateBillingRea
 import PlanMoveControl from '@/components/projects/PlanMoveControl';
 import { wirksamerPlanStatus } from '@/lib/billing/planFolgt';
 import { anweisungsStand } from '@/lib/billing/anweisungsStand';
+import { verlaufNachVerschieben } from '@/lib/billing/uebertrag';
 
 const PLAN_TYPE_TO_INVOICE_TYPE = {
   AZ: 'advance_invoice',
@@ -31,6 +32,7 @@ const STATUS_CFG = {
   invoiced:            { label: '✓ Verrechnet',      color: 'bg-emerald-100 text-emerald-700' },
   postponed:           { label: 'Verschoben',        color: 'bg-orange-100 text-orange-700' },
   on_hold:             { label: 'On Hold',           color: 'bg-red-100 text-red-700' },
+  cancelled:           { label: 'Entfällt',          color: 'bg-slate-100 text-slate-500' },
 };
 
 const TYPE_CFG = {
@@ -119,7 +121,7 @@ export default function NextMonthsBillingPreview({ project, fin, linkedOrders })
     .filter(p => istVerrechnet(p) && (p.planning_month || '') >= abgerechnetAb)
     .sort((a, b) => (b.planning_month || '').localeCompare(a.planning_month || ''));
   const ueberfaellig = plans
-    .filter(p => (p.planning_month || '') < getMonthStr(0) && !istVerrechnet(p) && (Number(p.planned_amount_net) || 0) > 0)
+    .filter(p => (p.planning_month || '') < getMonthStr(0) && !istVerrechnet(p) && p.billing_status !== 'cancelled' && (Number(p.planned_amount_net) || 0) > 0)
     .sort((a, b) => (a.planning_month || '').localeCompare(b.planning_month || ''));
   const [ueberfaelligOffen, setUeberfaelligOffen] = useState(false);
 
@@ -152,6 +154,8 @@ export default function NextMonthsBillingPreview({ project, fin, linkedOrders })
         planning_type: planningType,
         postponed_from_month: plan.postponed_from_month || plan.planning_month,
         postpone_reason: reason || '',
+        // Monatsübertrag: hat der alte Monat schon begonnen, zählt er in der Abweichungsanalyse als „geplant, nicht verrechnet“
+        ...(verlaufNachVerschieben(plan, monthList[0]) || {}),
       });
       // Nur eine noch nicht freigegebene (Entwurfs-)Anweisung zieht mit — sonst keine Side-Effects
       if (plan.linked_billing_instruction_id) {
