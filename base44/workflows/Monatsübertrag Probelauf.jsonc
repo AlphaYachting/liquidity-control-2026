@@ -39,7 +39,8 @@
           },
           "then": "end",
           "x-base44": {
-            "title": "Probelauf ohne Schreiben"
+            "title": "Probelauf ohne Schreiben",
+            "description": "Ergebnis ins \u00c4nderungsprotokoll"
           }
         }
       }
