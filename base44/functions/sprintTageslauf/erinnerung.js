@@ -1,4 +1,13 @@
 // SCHRITT 9 — Freitagserinnerung an unbestätigte Tage der laufenden Woche.
+//
+// Seit 10.12.2026 abgeschaltet (Fehlermeldung J. Soliman vom 27.11.2026):
+// Der Tageslauf läuft in der Früh. Diese Erinnerung hat den laufenden Freitag
+// mitgezählt, der zu dieser Uhrzeit noch gar nicht abgeschlossen sein kann —
+// dadurch bekam jeden Freitag das ganze Team eine Mahnung für „heute“.
+// Die vergangenen Tage der Woche meldet Schritt 10 im selben Lauf bereits
+// (mit Rücksicht auf Abwesenheiten); eine zweite Mail dazu wäre doppelt.
+// Wieder einschalten nur, wenn der Schritt in einen Abendlauf wandert.
+const FREITAGSERINNERUNG_AKTIV = false;
 
 const NORM = 480;
 // Erst ab diesem Tag wird ein Tagesabschluss eingefordert. Muss mit PFLICHT_AB in
@@ -28,6 +37,8 @@ const dauerText = (min) => {
 const fmt = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
 
 export async function schritt9(ctx) {
+  if (!FREITAGSERINNERUNG_AKTIV) return { processed: 0, detail: 'abgeschaltet — offene Tage meldet S10' };
+
   const istFreitag = new Date(`${ctx.today}T12:00:00Z`).getUTCDay() === 5;
   if (!istFreitag) return { processed: 0, detail: 'nur freitags' };
 
