@@ -101,7 +101,7 @@ export function werteMonatAus({ eintraege = [], monat, heute, projektVon = () =>
   const jeProjekt = {};
   for (const e of rows) {
     const k = e.project_id || 'ohne';
-    if (!jeProjekt[k]) jeProjekt[k] = { label: projektVon(e), kategorie: e.kategorie, minuten: 0 };
+    if (!jeProjekt[k]) jeProjekt[k] = { id: k, label: projektVon(e), kategorie: e.kategorie, minuten: 0 };
     jeProjekt[k].minuten += min(e);
   }
   const projekte = Object.values(jeProjekt).sort((a, b) => b.minuten - a.minuten);
