@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ladeStammdaten, ladeEigeneBuchungen, ladeEigeneAbschluesse, ladeEigeneAbwesenheiten } from '@/lib/zeit/zeitDaten';
 import { base44 } from '@/api/base44Client';
@@ -27,12 +27,18 @@ import { werteTagAus, wochentage, verschiebeTage, uhr, dauerText } from '@/lib/z
 import { fehlendeBeschreibungen } from '@/lib/zeit/beschreibungPflicht';
 import { ladeArbeitstage, beginnJeTag } from '@/lib/zeit/arbeitstag';
 
+// Monatsansicht (14.12.2026): eigener Baustein mit eigener Abfrage — wird erst beim Umschalten geladen,
+// die Wochenansicht bleibt davon unberührt.
+const MonatsAnsicht = lazy(() => import('@/components/zeit/MonatsAnsicht'));
+const ansichtKnopf = (aktiv) => `text-xs font-bold uppercase tracking-wide px-3 py-1.5 rounded border ${aktiv ? 'bg-foreground text-background border-foreground' : 'bg-white text-foreground border-border hover:bg-muted'}`;
+
 // Die eigenen Zeiten: Woche im Rückblick, Erfassung, Tagesstreifen, Bilanz, Buchungen.
 export default function Zeiten() {
   const { user } = useAuth();
   const email = user?.email;
   const qc = useQueryClient();
   const [tag, setTag] = useState(todayIso());
+  const [ansicht, setAnsicht] = useState('woche');
   const [vorbelegung, setVorbelegung] = useState(null);
   const [bearbeiten, setBearbeiten] = useState(null);
   const [jetzt, setJetzt] = useState(new Date());
@@ -69,6 +75,7 @@ export default function Zeiten() {
   }, []);
 
   const zumAbschluss = (zielTag) => {
+    setAnsicht('woche');
     setTag(zielTag);
     setTimeout(() => document.getElementById('tag-abschluss')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
   };
@@ -219,9 +226,15 @@ export default function Zeiten() {
 
   return (
     <div className="max-w-[1200px] mx-auto space-y-4">
-      <div>
-        <h1 className="text-2xl font-extrabold uppercase tracking-tight" style={{ color: RITTLER.black }}>Meine Zeiten</h1>
-        <p className="text-sm" style={{ color: RITTLER.textSecondary }}>{user?.full_name || email}</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold uppercase tracking-tight" style={{ color: RITTLER.black }}>Meine Zeiten</h1>
+          <p className="text-sm" style={{ color: RITTLER.textSecondary }}>{user?.full_name || email}</p>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button type="button" className={ansichtKnopf(ansicht === 'woche')} onClick={() => setAnsicht('woche')}>Woche</button>
+          <button type="button" className={ansichtKnopf(ansicht === 'monat')} onClick={() => setAnsicht('monat')}>Monat</button>
+        </div>
       </div>
 
       <OffeneTageHinweis
@@ -232,6 +245,18 @@ export default function Zeiten() {
         onAbschluss={zumAbschluss}
       />
 
+      {ansicht === 'monat' ? (
+        <Suspense fallback={<Skeleton className="h-64 w-full bg-muted" />}>
+          <MonatsAnsicht
+            email={email}
+            heute={todayIso()}
+            pflichtAb={pflichtAb}
+            projektLabel={projektLabel}
+            onWoche={(zielTag) => { setTag(zielTag); setAnsicht('woche'); }}
+          />
+        </Suspense>
+      ) : (
+      <>
       <Wochenstreifen
         tage={wochenTage}
         pflichtAb={pflichtAb}
@@ -339,6 +364,8 @@ export default function Zeiten() {
         onOpenChange={(o) => !o && setBearbeiten(null)}
         onSaved={refresh}
       />
+      </>
+      )}
     </div>
   );
 }
