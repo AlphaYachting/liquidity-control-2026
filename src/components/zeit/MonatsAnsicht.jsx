@@ -192,7 +192,7 @@ export default function MonatsAnsicht({ email, heute, pflichtAb, projektLabel, o
             <Karte className="lg:col-span-2">
               <Titel>Verteilung auf Projekte</Titel>
               {a.projekte.slice(0, MAX_PROJEKTE).map((p) => (
-                <div key={p.label} className="py-1.5">
+                <div key={p.id} className="py-1.5">
                   <p className="text-sm flex justify-between gap-3" style={{ color: RITTLER.black }}>
                     <span className="flex items-center gap-2 min-w-0">
                       <span className="w-1 h-4 rounded-full shrink-0" style={{ backgroundColor: farbeVon(p.kategorie) }} />
