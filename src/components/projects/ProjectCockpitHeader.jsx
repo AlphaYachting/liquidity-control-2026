@@ -3,6 +3,7 @@ import { ArrowLeft, FolderKanban, Trash2, Archive, RotateCcw, UserCircle2 } from
 import { Button } from '@/components/ui/button';
 import StatusBadge from '@/components/shared/StatusBadge';
 import CommunicationStatusBadge from '@/components/crm/emails/CommunicationStatusBadge';
+import CockpitTitel from '@/components/projects/CockpitTitel';
 
 export default function ProjectCockpitHeader({ project, embedded, onBack, onUpdate, onDelete }) {
   const isArchived = project.billing_relevance_status === 'archived' || project.excluded_from_project_cockpit;
@@ -11,7 +12,7 @@ export default function ProjectCockpitHeader({ project, embedded, onBack, onUpda
     <div>
       <div className="flex items-start justify-between gap-4">
         {/* Links: Zurück + Icon + Titel */}
-        <div className="flex items-start gap-3 min-w-0">
+        <div className="flex items-start gap-3 min-w-0 flex-1">
           {!embedded && (
             <Button variant="ghost" size="icon" className="flex-shrink-0 mt-0.5" onClick={onBack}>
               <ArrowLeft className="w-4 h-4" />
@@ -20,8 +21,8 @@ export default function ProjectCockpitHeader({ project, embedded, onBack, onUpda
           <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0 mt-0.5">
             <FolderKanban className="w-5 h-5 text-primary" />
           </div>
-          <div className="min-w-0">
-            <h1 className="text-lg sm:text-xl font-bold leading-snug">{project.project_name}</h1>
+          <div className="min-w-0 flex-1">
+            <CockpitTitel project={project} onSave={(name) => onUpdate({ project_name: name })} />
             <p className="text-sm text-muted-foreground mt-0.5">{project.customer} · Projekt-Cockpit</p>
           </div>
         </div>
