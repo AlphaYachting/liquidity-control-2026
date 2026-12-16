@@ -15,6 +15,8 @@ import BillingProgressBar from '@/components/projects/BillingProgressBar';
 import ProjectStateCell from '@/components/projects/ProjectStateCell';
 import { computeProjectState, aggregateOpenTasks, PROJECT_STATE_RANK } from '@/lib/aworkProjectState';
 import { wirksamerPlanStatus, VERRECHNET } from '@/lib/billing/planFolgt';
+import useCockpitAppStand from '@/hooks/useCockpitAppStand';
+import VerrStatusOhnePlan from '@/components/projects/VerrStatusOhnePlan';
 
 const PM_OPTIONS = ['Anna', 'Lara', 'Mathias', 'Pascal', 'Sebastian'].map(v => ({ value: v, label: v }));
 const STATUS_OPTIONS = ['active', 'completed', 'on_hold', 'cancelled', 'unclear'].map(v => ({ value: v, label: v }));
@@ -87,6 +89,10 @@ export default function Projects() {
     queryKey: ['projects'], queryFn: () => base44.entities.LiquidityProject.list()
   });
 
+  // Projektstand, Zeit und offene Stunden aus der App — je verknüpftem Projekt, gebündelt geladen
+  const { data: appStand = {} } = useCockpitAppStand(projects);
+  const appVon = (row) => (row.project_ref_id && appStand[row.project_ref_id]) || null;
+
   const { data: invoices = [], isLoading: invoicesLoading } = useQuery({
     queryKey: ['invoiceRecords'], queryFn: () => base44.entities.InvoiceRecord.list()
   });
@@ -154,11 +160,14 @@ export default function Projects() {
   const projectStateMap = useMemo(() => {
     const map = {};
     projects.forEach(p => {
+      // Mit verknüpftem App-Projekt zählen dessen Tickets und Buchungen, sonst der aWork-Abzug
+      const app = p.project_ref_id ? appStand[p.project_ref_id] : null;
+      if (app) { map[p.id] = app.stand; return; }
       const pid = p.awork_project_id;
       map[p.id] = computeProjectState(pid ? aworkSnapshotMap[pid] : null, pid ? openTaskAggMap[pid] : null);
     });
     return map;
-  }, [projects, aworkSnapshotMap, openTaskAggMap]);
+  }, [projects, aworkSnapshotMap, openTaskAggMap, appStand]);
 
   // Lookup: plans per project
   const plansByProject = useMemo(() => {
@@ -395,12 +404,13 @@ export default function Projects() {
       const fin = projectFinancialsMap[row.id] || {};
       const billingPct = fin.commercialBaseNet > 0 ? (fin.adjustedInvoicedNet / fin.commercialBaseNet) * 100 : 0;
       // Leistungsfortschritt = erledigte Aufgaben, keine gemischte Kennzahl
+      const app = appVon(row);
       const snap = row.awork_project_id ? aworkSnapshotMap[row.awork_project_id] : null;
       const snapTotal = Number(snap?.tasks_count) || 0;
       const aworkPct = snapTotal > 0
         ? Math.round(((Number(snap.tasks_done_count) || 0) / snapTotal) * 100)
         : 0;
-      return <BillingProgressBar billingPct={billingPct} performancePct={aworkPct} />;
+      return <BillingProgressBar billingPct={billingPct} performancePct={app ? app.stand.leistungProzent : aworkPct} />;
     }},
     // 2. Kunde / Projekt
     { key: 'customer', label: 'Kunde / Projekt', width: '400px', render: (v, row) => (
@@ -460,7 +470,7 @@ export default function Projects() {
       // Wirksamer Stand: ist die verknüpfte Anweisung verrechnet, gilt die Planung als verrechnet
       const status = (activePlan && planStatus(activePlan)) || 'open';
       if (!activePlan) {
-        return <span className="text-xs text-muted-foreground">—</span>;
+        return <VerrStatusOhnePlan app={appVon(row)} />;
       }
       return (
         <select
