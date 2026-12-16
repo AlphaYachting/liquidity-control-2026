@@ -16,7 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { formatCurrency, getMonthLabel } from '@/lib/liquidityUtils';
 import AworkStatusBar from '@/components/awork/AworkStatusBar';
 import AworkTaskLinker from '@/components/awork/AworkTaskLinker';
-import ZumProjektLink from '@/components/projekt/ZumProjektLink';
+import CockpitProjektZeile from '@/components/projects/CockpitProjektZeile';
 import AworkSignalBadge from '@/components/awork/AworkSignalBadge';
 import { calculateBillingBlockStatus } from '@/lib/reconciliationUtils';
 import { calculateProjectFinancials } from '@/lib/projectFinancials';
@@ -329,11 +329,7 @@ export default function ProjectDetailContent({ projectId, onClose, embedded = fa
         onDelete={() => setShowDeleteDialog(true)}
       />
 
-      {project.project_ref_id && (
-        <div className="border-t border-border/60 pt-3">
-          <ZumProjektLink projectRefId={project.project_ref_id} />
-        </div>
-      )}
+      <CockpitProjektZeile cockpit={project} />
 
       {!project.awork_project_id && primaryOrder?.awork_project_id && (
         <div className="border-t border-border/60 pt-3 flex items-center gap-2 text-xs text-muted-foreground">
