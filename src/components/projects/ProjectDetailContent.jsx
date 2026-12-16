@@ -39,7 +39,7 @@ import ProjectCockpitHeader from '@/components/projects/ProjectCockpitHeader';
 import ProjectProgressBlock from '@/components/projects/ProjectProgressBlock';
 import ProjektAufgabenListe from '@/components/projects/ProjektAufgabenListe';
 import ProjektFaktenzeile from '@/components/projects/ProjektFaktenzeile';
-import useProjektAufgaben from '@/hooks/useProjektAufgaben';
+import useCockpitKennzahlen from '@/hooks/useCockpitKennzahlen';
 import useProjektaktId from '@/hooks/useProjektaktId';
 import useProjektIntelligenzKontext from '@/hooks/useProjektIntelligenzKontext';
 import KundenaktTab from '@/components/projects/kundenakt/KundenaktTab';
@@ -257,7 +257,8 @@ export default function ProjectDetailContent({ projectId, onClose, embedded = fa
   const isLoading = lpLoading || ordersLoading || blocksLoading || invoicesLoading;
 
   // Kennzahlen der Kontextzone — dieselben Werte gehen an die Projektintelligenz
-  const { kennzahlen: aufgabenKennzahlen } = useProjektAufgaben({ projectId: aktProjektId, aworkProjectId: effectiveAworkProjectId });
+  // Mit verknüpftem App-Projekt aus Tickets und Zeitbuchungen der App (16.12.2026), sonst aWork-Abzug
+  const { kennzahlen: aufgabenKennzahlen } = useCockpitKennzahlen({ appProjektId: aktProjektId, aworkProjectId: effectiveAworkProjectId });
   const intelligenzFinanzen = {
     billingPct: commercialBaseNet > 0 ? (adjustedInvoicedNet / commercialBaseNet) * 100 : 0,
     paymentPct: commercialBaseNet > 0 ? (totalPaidGross / (commercialBaseNet * 1.2)) * 100 : 0,
@@ -346,7 +347,7 @@ export default function ProjectDetailContent({ projectId, onClose, embedded = fa
         const paymentPct = totalOrderGross > 0 ? ((fin?.paidGross || 0) / totalOrderGross) * 100 : 0;
         return (
           <ProjectProgressBlock
-            projectId={projectId}
+            projectId={aktProjektId}
             aworkProjectId={effectiveAworkProjectId}
             billingPct={billingPct}
             paymentPct={paymentPct}
