@@ -9,7 +9,7 @@ const NACH_STUNDEN = ['regie', 'support', 'container'];
 export default function VerrStatusOhnePlan({ app }) {
   const offenH = app && NACH_STUNDEN.includes(app.typ) ? app.offenH : 0;
   return (
-    <div className="space-y-0.5" title="Für dieses Cockpit gibt es keine Abrechnungsplanung für diesen oder den nächsten Monat">
+    <div className="space-y-0.5" title="Für dieses Cockpit ist keine Abrechnungsplanung angelegt">
       <span className="text-xs rounded px-1.5 py-0.5 bg-slate-100 text-slate-500">nicht geplant</span>
       {offenH > 0 && <p className="text-xs text-status-attention">{h1(offenH)} h offen</p>}
     </div>
