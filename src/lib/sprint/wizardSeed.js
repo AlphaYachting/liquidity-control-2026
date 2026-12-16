@@ -23,6 +23,10 @@ export function readWizardSeed(locationState) {
     // Pauschalprojekt: Auftragssumme (aus der Übergabe vorbelegt) und Budgetstunden
     budget_betrag: fromState.budget_betrag || '',
     budget_stunden: fromState.budget_stunden || (fromState.budget_betrag ? budgetStundenAus(fromState.budget_betrag) : ''),
+    // Start aus einem Projekt-Cockpit: Cockpit steht fest und wird nicht neu angelegt
+    cockpit_id: fromState.cockpit_id || '',
+    cockpit_name: fromState.cockpit_name || '',
+    aus_cockpit: Boolean(fromState.aus_cockpit && fromState.cockpit_id),
   };
 
   const s = locationState?.sprint || {};
