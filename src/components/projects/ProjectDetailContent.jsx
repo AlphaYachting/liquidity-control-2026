@@ -143,7 +143,14 @@ export default function ProjectDetailContent({ projectId, onClose, embedded = fa
 
   const updateProjectMutation = useMutation({
     mutationFn: (data) => base44.entities.LiquidityProject.update(projectId, data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['project', projectId] })
+    onSuccess: (_r, data) => {
+      queryClient.invalidateQueries({ queryKey: ['project', projectId] });
+      // Neuer Titel soll in Cockpit-Liste, Forecast und Verknüpfungszeile gleich stehen
+      if (data && 'project_name' in data) {
+        queryClient.invalidateQueries({ queryKey: ['projects'] });
+        queryClient.invalidateQueries({ queryKey: ['verknuepftesCockpit'] });
+      }
+    }
   });
 
   const saveBlockMutation = useMutation({
