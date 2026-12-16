@@ -9,6 +9,7 @@ import { base44 } from '@/api/base44Client';
 import CockpitAuswahl from '@/components/projekt/CockpitAuswahl';
 import ClientLinkStep from '@/components/crm/handover/ClientLinkStep';
 import KundenAuswahl from '@/components/kunden/KundenAuswahl';
+import CockpitFest from '@/components/sprint/assistent/CockpitFest';
 
 export const NEW_CLIENT = '__new__';
 
@@ -96,7 +97,9 @@ export default function StepRahmen({ seed, setSeed, clients: geladeneKunden = []
         <Select value={seed.type} onValueChange={(v) => set({ type: v })}>
           <SelectTrigger><SelectValue placeholder="Typ wählen" /></SelectTrigger>
           <SelectContent>
-            {PROJECT_TYPE_ORDER.map((k) => <SelectItem key={k} value={k}>{PROJECT_TYPES[k].label}</SelectItem>)}
+            {/* Aus dem Cockpit: kein Support (eigenes Projekt je Kunde, ohne Cockpit), kein Intern (ohne Cockpit) */}
+            {PROJECT_TYPE_ORDER.filter((k) => !seed.aus_cockpit || (k !== 'support' && k !== 'intern'))
+              .map((k) => <SelectItem key={k} value={k}>{PROJECT_TYPES[k].label}</SelectItem>)}
           </SelectContent>
         </Select>
       </div>
@@ -138,7 +141,14 @@ export default function StepRahmen({ seed, setSeed, clients: geladeneKunden = []
         )}
       </div>
 
-      {seed.type && seed.type !== 'intern' && seed.type !== 'support' && seed.client_id !== NEW_CLIENT && !istFolge && (
+      {seed.aus_cockpit && (
+        <CockpitFest
+          name={seed.cockpit_name}
+          laufendeProjekte={clientProjects.filter((p) => p.status !== 'abgeschlossen' && projectTypeOf(p) !== 'support')}
+        />
+      )}
+
+      {!seed.aus_cockpit && seed.type && seed.type !== 'intern' && seed.type !== 'support' && seed.client_id !== NEW_CLIENT && !istFolge && (
         <CockpitAuswahl
           customer={clients.find((c) => c.id === seed.client_id)?.name}
           value={seed.cockpit_id || ''}
@@ -146,7 +156,7 @@ export default function StepRahmen({ seed, setSeed, clients: geladeneKunden = []
         />
       )}
 
-      {seed.type === 'sprint' && (
+      {seed.type === 'sprint' && !seed.aus_cockpit && (
         <div className="space-y-3 rounded border border-muted p-4">
           <div className="flex flex-wrap gap-4">
             {[
