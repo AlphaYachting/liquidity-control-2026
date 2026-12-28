@@ -6,9 +6,10 @@ import { formatCurrency, calcOverdueDays } from '@/lib/liquidityUtils';
 export default function DashboardKpis({ projects, planLines, contracts, tools, receivables, payables, invoices = [], blocks = [], instructions = [], liveInvoiced, liveOpen, liveReceivablesData }) {
   const openProject = liveOpen ?? projects.reduce((s, p) => s + (Number(p.open_amount) || 0), 0);
 
-  // Bereits verrechnet 2026 — strikt Kalenderjahr 2026 aus InvoiceRecords (netto, ohne Storno/Gutschrift)
+  // Bereits verrechnet — strikt laufendes Kalenderjahr aus InvoiceRecords (netto, ohne Storno/Gutschrift)
+  const jahr = String(new Date().getFullYear());
   const alreadyInvoiced = invoices
-    .filter(i => (i.invoice_date || '').startsWith('2026') && i.payment_status !== 'cancelled' && !i.is_credit_note)
+    .filter(i => (i.invoice_date || '').startsWith(jahr) && i.payment_status !== 'cancelled' && !i.is_credit_note)
     .reduce((s, i) => s + (Number(i.net_amount) || 0), 0);
 
   const today = new Date();
@@ -104,7 +105,7 @@ export default function DashboardKpis({ projects, planLines, contracts, tools, r
     // 1. Liquidity & billing decisions first
     { title: 'Erwartete Verrechnung aktueller Monat', value: formatCurrency(next30), subtitle: 'nächste 30 Tage', icon: TrendingUp, variant: 'info' },
     { title: 'Offene Projektbeträge', value: formatCurrency(openProject), subtitle: 'noch zu verrechnen', icon: BarChart3, variant: 'warning' },
-    { title: 'Bereits verrechnet 2026', value: formatCurrency(alreadyInvoiced), icon: Receipt, variant: 'success' },
+    { title: `Bereits verrechnet ${jahr}`, value: formatCurrency(alreadyInvoiced), icon: Receipt, variant: 'success' },
     { title: 'Aktive Projekte', value: projects.filter(p => p.status === 'active').length, icon: DollarSign, variant: 'default' },
     // 2. Receivables risk
     { title: 'Überfällige Forderungen (brutto)', value: formatCurrency(overdueReceivables), subtitle: overdueReceivablesNet > 0 ? `Netto ca. ${formatCurrency(overdueReceivablesNet)}` : (liveReceivablesData ? 'Live sevDesk' : undefined), icon: AlertTriangle, variant: overdueReceivables > 0 ? 'danger' : 'default' },

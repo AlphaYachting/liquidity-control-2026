@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { sevdeskJahre } from '../../shared/sevdeskJahre.js';
 
 const SEVDESK_BASE = 'https://my.sevdesk.de/api/v1';
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -169,11 +170,11 @@ Deno.serve(async (req) => {
       });
     }
 
-    // ── IMPORT ORDERS: fetch ABs from sevDesk 2025+2026 (inkl. Positionen) ────
+    // ── IMPORT ORDERS: fetch ABs from sevDesk ab 2025 (inkl. Positionen) ────
     if (action === 'import_orders') {
-      const allOrders = await fetchAllOrders(apiKey, [2025, 2026]);
+      const allOrders = await fetchAllOrders(apiKey, sevdeskJahre());
 
-      console.log(`sevDesk: ${allOrders.length} ABs (2025+2026) gefunden`);
+      console.log(`sevDesk: ${allOrders.length} ABs (ab 2025) gefunden`);
 
       let created = 0;
       let failed = 0;
@@ -248,7 +249,7 @@ Deno.serve(async (req) => {
         failed,
         itemsCreated,
         errors: errors.slice(0, 10),
-        message: `${created} ABs importiert (2025+2026), ${itemsCreated} Positionen, ${failed} Fehler`
+        message: `${created} ABs importiert (ab 2025), ${itemsCreated} Positionen, ${failed} Fehler`
       });
     }
 

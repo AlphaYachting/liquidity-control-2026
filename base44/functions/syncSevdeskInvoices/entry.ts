@@ -4,6 +4,7 @@ import {
   extractSevdeskIdFromNotes,
 } from "../../shared/sevdeskRechnung.js";
 import { statusAusSevdesk, anweisungAngleichen, alleSeiten } from "../../shared/billingFollow.js";
+import { sevdeskJahre } from "../../shared/sevdeskJahre.js";
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -21,9 +22,9 @@ Deno.serve(async (req) => {
     const limit = body.limit || 50;
     const offset = body.offset || 0;
     const year = body.year || null;
-    // YEAR GUARD: Nur 2025 und 2026 werden synchronisiert.
+    // YEAR GUARD: Nur Belege ab 2025 werden synchronisiert (shared/sevdeskJahre.js).
     // Schützt den bereinigten Datenstand nach Re-Import.
-    const allowedYears = body.allowedYears || [2025, 2026];
+    const allowedYears = body.allowedYears || sevdeskJahre();
 
     // Fetch invoices from sevDesk (paginated)
     const data = await sevdeskGet(

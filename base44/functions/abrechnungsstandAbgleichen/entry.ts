@@ -5,6 +5,7 @@ import {
 } from '../../shared/sevdeskRechnung.js';
 import { statusAusSevdesk, anweisungAngleichen, alleSeiten } from '../../shared/billingFollow.js';
 import { zahlstandNachziehen } from '../../shared/sevdeskZahlstand.js';
+import { sevdeskJahre } from '../../shared/sevdeskJahre.js';
 
 // Live-Abgleich einzelner Abrechnungsanweisungen mit sevDesk — für den Moment, in dem
 // jemand aus sevDesk zurückkommt und die App sofort den richtigen Stand zeigen soll.
@@ -17,7 +18,6 @@ import { zahlstandNachziehen } from '../../shared/sevdeskZahlstand.js';
 //   nur_pruefen?: true   — schreibt nichts, meldet nur, was sich ändern würde
 //   zahlstand?: true     — zusätzlich Zahlstand offener Rechnungen (nur Admin)
 
-const ERLAUBTE_JAHRE = [2025, 2026]; // wie der 6-Stunden-Lauf (YEAR GUARD)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Offen heißt: beim Backoffice mit sevDesk-Beleg, oder als verrechnet geführt,
@@ -74,7 +74,7 @@ export default async function (req) {
       // Fehlender Beleg (z. B. gelöschter Entwurf): hier nichts anfassen — das regelt
       // der Morgenlauf mit seiner bestehenden Regel.
       if (!inv) { ergebnis.push({ id: b.id, kunde: b.customer_name || '', art: 'beleg_nicht_abrufbar' }); continue; }
-      const jahrOk = ERLAUBTE_JAHRE.some((y) => String(inv.invoiceDate || '').startsWith(String(y)));
+      const jahrOk = sevdeskJahre().some((y) => String(inv.invoiceDate || '').startsWith(String(y)));
       const istKorrektur = inv.origin?.objectName === 'Invoice' && parseAmount(inv.sumNet) < 0;
       if (!jahrOk || istKorrektur) { ergebnis.push({ id: b.id, kunde: b.customer_name || '', art: 'dem_6h_lauf_ueberlassen' }); continue; }
 

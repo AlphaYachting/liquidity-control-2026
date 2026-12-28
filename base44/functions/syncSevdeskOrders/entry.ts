@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { sevdeskJahre } from '../../shared/sevdeskJahre.js';
 
 const SEVDESK_BASE = 'https://my.sevdesk.de/api/v1';
 
@@ -37,11 +38,11 @@ Deno.serve(async (req) => {
     const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
 
     const selectedIds = body.selectedIds || null;
-    // YEAR GUARD: Nur 2025 und 2026 werden synchronisiert.
+    // YEAR GUARD: Nur Belege ab 2025 werden synchronisiert (shared/sevdeskJahre.js).
     // Dies schützt den bereinigten Datenstand nach dem Re-Import.
     // Alte Auftragsbestätigungen (2024 und früher) werden NICHT überschrieben.
     const year = body.year || null;
-    const allowedYears = body.allowedYears || [2025, 2026]; // explizit überschreibbar
+    const allowedYears = body.allowedYears || sevdeskJahre(); // explizit überschreibbar
     const includeOrderItems = body.includeOrderItems === true;
     // Batch-Größe und Offset für inkrementellen Sync
     const batchSize = body.batch_size || 30;
@@ -68,7 +69,7 @@ Deno.serve(async (req) => {
       hasMore = orders.length === batchSize;
     }
 
-    // YEAR GUARD: Nur erlaubte Jahre importieren (Standard: 2025+2026)
+    // YEAR GUARD: Nur erlaubte Jahre importieren (Standard: ab 2025)
     // Einzeljahr-Filter hat Vorrang, ansonsten allowedYears-Liste anwenden
     // Der Jahres-Schutz gilt nur für den Massen-Sync. Wer einen Auftrag
     // gezielt auswählt, bekommt genau diesen — unabhängig vom Jahr.

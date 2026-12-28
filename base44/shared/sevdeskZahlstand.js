@@ -6,6 +6,7 @@
 // Geschrieben werden ausschließlich Zahlungsfelder — nie Zuordnung, Projekt oder Betrag.
 import { sevdeskGet, zahlfelder, fetchPaidAmount, parseAmount } from './sevdeskRechnung.js';
 import { alleSeiten } from './billingFollow.js';
+import { sevdeskJahre } from './sevdeskJahre.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const gleich = (a, b) => Math.abs((Number(a) || 0) - (Number(b) || 0)) < 0.01;
@@ -27,7 +28,7 @@ async function offeneAusSevdesk(apiKey) {
 }
 
 export async function zahlstandNachziehen({
-  db, apiKey, gesehen = new Set(), erlaubteJahre = [2025, 2026], nurPruefen = false, maxEinzelabrufe = 40,
+  db, apiKey, gesehen = new Set(), erlaubteJahre = sevdeskJahre(), nurPruefen = false, maxEinzelabrufe = 40,
 }) {
   const offenInApp = await alleSeiten((l, s) => db.InvoiceRecord.filter(
     { source_type: 'sevdesk', payment_status: { $in: ['open', 'partially_paid', 'overdue'] } },
