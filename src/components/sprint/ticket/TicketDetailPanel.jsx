@@ -23,6 +23,7 @@ import { ticketBereinigen, darfBereinigen } from '@/lib/sprint/ticketBereinigen'
 import { useZugriff } from '@/lib/useZugriff';
 import { zustaendigeVon, zustaendigeAendern, zustaendigFelder, normMail, personVon, MAX_ZUSTAENDIGE } from '@/lib/sprint/zustaendige';
 import SupportOhneZeitDialog from '@/components/sprint/SupportOhneZeitDialog';
+import { WartetFelder } from '@/components/sprint/WartetDialog';
 import { ticketStatusSetzen, RHYTHMUS_AUSWAHL } from '@/lib/sprint/routine';
 import { supportOhneZeit } from '@/lib/sprint/supportErledigt';
 
@@ -225,6 +226,12 @@ export default function TicketDetailPanel({ ticket, members = [], open, onOpenCh
           return;
         }
       }
+      // „Wartet“ braucht die Angabe, auf wen — sonst kann niemand nachfassen (28.12.2026)
+      if (form.status === 'wartet' && ticket.status !== 'wartet' && !form.wartet_auf) {
+        setSpeicherFehler('Bitte angeben, auf wen gewartet wird.');
+        setSaving(false);
+        return;
+      }
       // Wiederkehrend braucht einen Termin — von ihm aus läuft der Rhythmus
       if (rhythmusGeaendert && rhythmusNeu && !(form.planned_for || ticket.planned_for)) {
         setSpeicherFehler('Für eine wiederkehrende Aufgabe bitte „Fällig am“ setzen — von diesem Termin aus läuft der Rhythmus.');
@@ -261,6 +268,10 @@ export default function TicketDetailPanel({ ticket, members = [], open, onOpenCh
       // Fälligkeit: bei Routinen bleibt der nächste Termin stehen, wenn das Feld geleert wird
       ...(faelligGeaendert ? { planned_for: form.planned_for || null } : {}),
       ...rhythmusFelder,
+      // Wartet schon länger: Angaben nur ergänzen, das „seit wann“ bleibt
+      ...(form.status === 'wartet' && !statusGeaendert
+        && ((form.wartet_auf || '') !== (ticket.wartet_auf || '') || (form.wartet_worauf || '') !== (ticket.wartet_worauf || ''))
+        ? { wartet_auf: form.wartet_auf || null, wartet_worauf: form.wartet_worauf || '' } : {}),
     });
     if (zustaendigeGeaendert) await zustaendigeAendern(ticket.id, { setzen: zustaendigeNeu });
     if (statusGeaendert) {
@@ -275,7 +286,7 @@ export default function TicketDetailPanel({ ticket, members = [], open, onOpenCh
         ...(faelligGeaendert ? { planned_for: form.planned_for || null } : {}),
         ...rhythmusFelder,
         ...zustaendigFelder(zustaendigeNeu),
-      }, form.status);
+      }, form.status, { wartet: { auf: form.wartet_auf, worauf: (form.wartet_worauf || '').trim() } });
     }
     if (statusGeaendert) {
       await schreibeSystemEintrag({
@@ -449,6 +460,18 @@ export default function TicketDetailPanel({ ticket, members = [], open, onOpenCh
                 </SelectContent>
               </Select>
             </div>
+            {form.status === 'wartet' && (
+              <div className="col-span-2">
+                <Feld>Wartet auf</Feld>
+                <WartetFelder
+                  auf={form.wartet_auf || ''}
+                  worauf={form.wartet_worauf}
+                  onAuf={(v) => set({ wartet_auf: v })}
+                  onWorauf={(v) => set({ wartet_worauf: v })}
+                />
+                <p className="mt-1 text-xs text-muted-foreground">Nach fünf Arbeitstagen erinnert „Mein Tag“ ans Nachfassen.</p>
+              </div>
+            )}
             <div className="col-span-2">
               <Feld htmlFor="aufgabe-faellig">Fällig am</Feld>
               <Input

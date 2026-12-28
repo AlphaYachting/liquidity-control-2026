@@ -41,11 +41,18 @@ export default function WartetDialog({ ticket, onCancel, onConfirm }) {
   const [auf, setAuf] = useState('');
   const [worauf, setWorauf] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setAuf(ticket?.wartet_auf || ''); setWorauf(ticket?.wartet_worauf || ''); setBusy(false); }, [ticket]);
+  const [fehler, setFehler] = useState('');
+  useEffect(() => { setAuf(''); setWorauf(''); setBusy(false); setFehler(''); }, [ticket]);
 
   const speichern = async () => {
     setBusy(true);
-    try { await onConfirm({ auf, worauf: worauf.trim() }); } finally { setBusy(false); }
+    setFehler('');
+    try {
+      await onConfirm({ auf, worauf: worauf.trim() });
+    } catch (e) {
+      setFehler(e?.message || 'Speichern fehlgeschlagen');
+    }
+    setBusy(false);
   };
 
   return (
@@ -56,6 +63,7 @@ export default function WartetDialog({ ticket, onCancel, onConfirm }) {
           <DialogDescription>{ticket?.title} — nach fünf Arbeitstagen erinnert dich „Mein Tag“ ans Nachfassen.</DialogDescription>
         </DialogHeader>
         <WartetFelder auf={auf} worauf={worauf} onAuf={setAuf} onWorauf={setWorauf} />
+        {fehler && <p className="text-sm text-status-critical">{fehler}</p>}
         <div className="flex gap-2">
           <Button disabled={!auf || busy} onClick={speichern}>{busy ? 'Speichert…' : 'Speichern'}</Button>
           <Button variant="ghost" onClick={onCancel}>Abbrechen</Button>

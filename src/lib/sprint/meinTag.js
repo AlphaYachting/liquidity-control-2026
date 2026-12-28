@@ -35,6 +35,16 @@ export function gliedereMeinTag(tickets, heute) {
   return g;
 }
 
+// ALTBESTAND (28.12.2026): aus aWork übernommen, nie eingeplant und seither nicht angefasst.
+// Reine Ansicht — die Aufgaben bleiben unverändert offen und lassen sich jederzeit einplanen.
+export const APP_START = '2026-10-05';
+export function istAltbestand(t, heute, idsMitZeit) {
+  return t.status === 'offen' && !t.planned_for
+    && String(t.created_date || '').slice(0, 10) < APP_START
+    && String(t.last_status_change || '').slice(0, 10) < addCalendarDays(heute, -30)
+    && !idsMitZeit.has(t.id);
+}
+
 // Aufgaben ohne Termin nach Projekt bündeln; das Focus-Projekt des Tages steht vorne.
 export function nachProjekt(tickets, projectById, focusProjectId) {
   const map = new Map();

@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ladeStammdaten, ladeEigeneBuchungen, ladeEigeneAbschluesse, ladeEigeneAbwesenheiten } from '@/lib/zeit/zeitDaten';
+import { ladeStammdaten, ladeEigeneBuchungen, ladeEigeneAbschluesse, ladeEigeneAbwesenheiten, ladeEigenesMitglied } from '@/lib/zeit/zeitDaten';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -20,12 +20,15 @@ import BuchungBearbeitenDialog from '@/components/zeit/BuchungBearbeitenDialog';
 import TagAbschliessen from '@/components/zeit/TagAbschliessen';
 import WocheBestaetigen from '@/components/zeit/WocheBestaetigen';
 import OffeneTageHinweis from '@/components/zeit/OffeneTageHinweis';
+import ErledigtOhneZeit from '@/components/zeit/ErledigtOhneZeit';
+import AbwesenheitDialog from '@/components/zeit/AbwesenheitDialog';
 import { useToast } from '@/components/ui/use-toast';
 import { useOffeneTage } from '@/lib/zeit/useOffeneTage';
 import { istAbwesend } from '@/lib/zeit/offeneTage';
 import { werteTagAus, wochentage, verschiebeTage, uhr, dauerText } from '@/lib/zeit/tagesAuswertung';
 import { fehlendeBeschreibungen } from '@/lib/zeit/beschreibungPflicht';
 import { ladeArbeitstage, beginnJeTag } from '@/lib/zeit/arbeitstag';
+import { freierTagText, hatZeitpflicht } from '@/lib/zeit/arbeitsregel';
 
 // Monatsansicht (14.12.2026): eigener Baustein mit eigener Abfrage — wird erst beim Umschalten geladen,
 // die Wochenansicht bleibt davon unberührt.
@@ -41,6 +44,7 @@ export default function Zeiten() {
   const [ansicht, setAnsicht] = useState('woche');
   const [vorbelegung, setVorbelegung] = useState(null);
   const [bearbeiten, setBearbeiten] = useState(null);
+  const [abwesenheitOffen, setAbwesenheitOffen] = useState(false);
   const [jetzt, setJetzt] = useState(new Date());
   const { toast } = useToast();
   const { offeneTage, aeltester, darfBuchen, pflichtAb } = useOffeneTage(email);
@@ -87,13 +91,13 @@ export default function Zeiten() {
     enabled: !!email,
     placeholderData: (vorher) => vorher,
     queryFn: async () => {
-      const [eintraege, abschluesse, vorschlaege, { projects, clients }, focusDays, members, arbeitstage] = await Promise.all([
+      const [eintraege, abschluesse, vorschlaege, { projects, clients }, focusDays, mitglied, arbeitstage] = await Promise.all([
         ladeEigeneBuchungen(email),
         ladeEigeneAbschluesse(email),
         base44.entities.Zeitvorschlag.filter({ person_email: email, status: 'offen' }, '-von', 100),
         ladeStammdaten(),
         ladeEigeneAbwesenheiten(email),
-        base44.entities.TeamMember.filter({ email }, 'name', 1),
+        ladeEigenesMitglied(email),
         ladeArbeitstage(email, tage[0], tage[tage.length - 1]),
       ]);
       const clientById = Object.fromEntries(clients.map((c) => [c.id, c]));
@@ -106,7 +110,8 @@ export default function Zeiten() {
       return {
         eintraege, abschluesse, vorschlaege, projektInfo, projekteById, focusDays,
         beginnVon: beginnJeTag(arbeitstage),
-        rolle: members[0]?.system_role || 'teammitglied',
+        rolle: mitglied?.system_role || 'teammitglied',
+        mitglied,
       };
     },
   });
@@ -144,7 +149,9 @@ export default function Zeiten() {
     );
   }
 
-  const { eintraege, abschluesse, vorschlaege, projektInfo, projekteById, focusDays, rolle, beginnVon = {} } = data;
+  const { eintraege, abschluesse, vorschlaege, projektInfo, projekteById, focusDays, rolle, mitglied, beginnVon = {} } = data;
+  // Tag ohne Abschlusspflicht: Feiertag, freier Wochentag oder Person ohne Zeitpflicht
+  const freiText = (t) => (hatZeitpflicht(mitglied) ? freierTagText(t, mitglied) : 'kein Abschluss nötig');
   const istHeute = tag === todayIso();
   const darfFremdOeffnen = rolle === 'pm' || rolle === 'gf';
 
@@ -173,6 +180,7 @@ export default function Zeiten() {
     istZukunft: t > todayIso(),
     abgeschlossen: !!abschluesse.find((a) => a.tag === t)?.bestaetigt_am,
     grund: abschluesse.find((a) => a.tag === t)?.grund,
+    freiText: freiText(t),
   }));
 
   const tagesEintraege = eintraege
@@ -231,11 +239,14 @@ export default function Zeiten() {
           <h1 className="text-2xl font-extrabold uppercase tracking-tight" style={{ color: RITTLER.black }}>Meine Zeiten</h1>
           <p className="text-sm" style={{ color: RITTLER.textSecondary }}>{user?.full_name || email}</p>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button type="button" className={`${ansichtKnopf(false)} mr-2`} onClick={() => setAbwesenheitOffen(true)}>Abwesenheit</button>
           <button type="button" className={ansichtKnopf(ansicht === 'woche')} onClick={() => setAnsicht('woche')}>Woche</button>
           <button type="button" className={ansichtKnopf(ansicht === 'monat')} onClick={() => setAnsicht('monat')}>Monat</button>
         </div>
       </div>
+
+      <AbwesenheitDialog open={abwesenheitOffen} onOpenChange={setAbwesenheitOffen} email={email} />
 
       <OffeneTageHinweis
         offeneTage={offeneTage}
@@ -332,6 +343,24 @@ export default function Zeiten() {
           Für Tage vor dem {pflichtAb.slice(8, 10)}.{pflichtAb.slice(5, 7)}.{pflichtAb.slice(0, 4)} ist kein Abschluss nötig.
         </p>
       ) : (
+        <>
+        {!gesperrt && tag <= todayIso() && (
+          <ErledigtOhneZeit
+            email={email}
+            tag={tag}
+            eintraege={eintraege}
+            tagesEintraege={tagesEintraege}
+            beginnMinute={beginnVon[tag] ?? null}
+            projektLabel={projektLabel}
+            pruefen={pruefeTag}
+            onSaved={refresh}
+          />
+        )}
+        {!gesperrt && !tagesEintraege.length && freiText(tag) && (
+          <p className="pb-2 text-sm" style={{ color: RITTLER.textSecondary }}>
+            {freiText(tag)} — ohne Buchung musst du hier nichts abschließen.
+          </p>
+        )}
         <TagAbschliessen
           auswertung={auswertung}
           abschluss={abschluss}
@@ -343,6 +372,7 @@ export default function Zeiten() {
           projektLabel={projektLabel}
           onSaved={refresh}
         />
+        </>
       )}
       </div>
 
@@ -355,6 +385,7 @@ export default function Zeiten() {
         projekteById={projekteById}
         settings={rundungsSettings}
         onSaved={refresh}
+        istFrei={(t) => !!freiText(t) && !eintraege.some((e) => e.entry_date === t)}
       />
 
       <BuchungBearbeitenDialog

@@ -82,8 +82,28 @@ export async function routineFortsetzen(letzte) {
   return folgeAnlegen(letzte);
 }
 
-export async function ticketStatusSetzen(ticket, status, { folgetermin } = {}) {
-  await base44.entities.Ticket.update(ticket.id, { status, last_status_change: new Date().toISOString() });
+// „Wartet“ führt mit, auf wen und seit wann (28.12.2026) — Grundlage für „Nachfassen“ in Mein Tag.
+// Beim Verlassen werden die Angaben geleert, damit später keine alte Frist mitläuft.
+function warteFelder(ticket, status, wartet) {
+  if (status === 'wartet') {
+    return {
+      wartet_auf: wartet?.auf || null,
+      wartet_worauf: wartet?.worauf || '',
+      wartet_seit: iso(new Date()),
+      nachgefasst_am: null,
+    };
+  }
+  if (ticket.status === 'wartet') return { wartet_auf: null, wartet_worauf: '', wartet_seit: null, nachgefasst_am: null };
+  return {};
+}
+
+// wartet: { auf: 'kunde'|'intern'|'lieferant', worauf } — nur beim Umstellen auf „wartet“
+export async function ticketStatusSetzen(ticket, status, { folgetermin, wartet } = {}) {
+  await base44.entities.Ticket.update(ticket.id, {
+    status,
+    last_status_change: new Date().toISOString(),
+    ...(status !== ticket.status ? warteFelder(ticket, status, wartet) : {}),
+  });
   if (!ticket.rhythmus) return;
   if (ticket.status === 'erledigt' && (status === 'offen' || status === 'in_arbeit')) {
     const folge = await base44.entities.Ticket.filter({ vorgaenger_id: ticket.id, archiviert: { $ne: true } }, 'order', 10);

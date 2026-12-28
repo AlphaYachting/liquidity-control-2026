@@ -4,10 +4,11 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import ContainerLaufzeitFelder from '@/components/sprint/ContainerLaufzeitFelder';
 import KontingentSperreSchalter from '@/components/sprint/KontingentSperreSchalter';
+import RegieGrenzeFeld from '@/components/sprint/RegieGrenzeFeld';
 import PauschalBudgetFelder from '@/components/sprint/PauschalBudgetFelder';
 
 // Zusatzfelder je Projekttyp — nur was der Typ wirklich braucht.
-export default function ProjectTypeFields({ type, form, setForm, contracts = [], project, abVorschlag, user }) {
+export default function ProjectTypeFields({ type, form, setForm, contracts = [], project, abVorschlag, user, regiePflicht = false }) {
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
 
   if (type === 'sprint') {
@@ -22,7 +23,10 @@ export default function ProjectTypeFields({ type, form, setForm, contracts = [],
           <Input type="number" value={form.stundensatz || ''} onChange={(e) => set('stundensatz')(e.target.value)} />
         </div>
       )}
-      {(type === 'support' || type === 'regie') && (
+      {type === 'regie' && (
+        <RegieGrenzeFeld value={form.support_kontingent_stunden} onChange={set('support_kontingent_stunden')} pflicht={regiePflicht} />
+      )}
+      {type === 'support' && (
         <div>
           <Label>Monatsrahmen in Stunden (optional)</Label>
           <Input type="number" value={form.support_kontingent_stunden || ''} onChange={(e) => set('support_kontingent_stunden')(e.target.value)} />

@@ -40,7 +40,9 @@ async function ladePosteingang() {
 }
 
 // Eine Quelle für Liste, Navigationszähler und Pipeline-Knopf — Zahl und Liste laufen nie auseinander.
-export function usePosteingang({ enabled = true } = {}) {
+// vertretungFuer: Adressen abwesender Personen — deren zugewiesene Post kommt als `vertretung` mit (28.12.2026)
+export function usePosteingang({ enabled = true, vertretungFuer = [] } = {}) {
+  const vertretungKey = vertretungFuer.map((m) => String(m || '').toLowerCase()).filter(Boolean).join(',');
   // Vertrauliche Post (Verwaltung, Mails nur an den GF) sehen nur Admins — Masseverwalter niemand
   const { user } = useAuth();
   const zugriff = useZugriff();
@@ -58,7 +60,7 @@ export function usePosteingang({ enabled = true } = {}) {
   const minute = Math.floor(Date.now() / 60000);
   const ergebnis = useMemo(() => {
     const d = query.data;
-    if (!d) return { eintraege: [], meine: [], zahlen: {}, gesamt: 0, ueberfaellig: 0, eskalationen: 0, eskalationenAusgelagert: 0 };
+    if (!d) return { eintraege: [], meine: [], vertretung: [], zahlen: {}, gesamt: 0, ueberfaellig: 0, eskalationen: 0, eskalationenAusgelagert: 0 };
     const eskalationen = new Set(
       d.faelle.filter((c) => isCaseVisible(c) && !c.linked_ticket_id && (c.severity || 0) >= 1).map((c) => String(c.thread_id)),
     );
@@ -66,11 +68,14 @@ export function usePosteingang({ enabled = true } = {}) {
     const alle = baueEintraege({ ...d, eskalationen, eskalationKeys: new Set(d.eskalationKeys || []), jetzt: Date.now(), istAdmin, ich });
     // Zugewiesene Post der angemeldeten Person: fällige (2-Tage-Frist, Support/Eskalation sofort) —
     // ausdrücklich von einer Person zugewiesene sofort (02.11.2026)
-    const meine = alle.filter((e) => ich && (e.zustaendig || '').toLowerCase() === ich
+    const postVon = (mail) => alle.filter((e) => mail && (e.zustaendig || '').toLowerCase() === mail
       && (e.sichtbar || e.zuweisung?.quelle === 'manuell'));
+    const meine = postVon(ich);
+    const vertretung = vertretungKey.split(',').filter((m) => m && m !== ich)
+      .flatMap((m) => postVon(m).map((e) => ({ ...e, vertretungVon: m })));
     const eintraege = siehtEskalationsseite ? alle.filter((e) => !e.eskalation) : alle;
     const eskalationenAusgelagert = siehtEskalationsseite ? alle.filter((e) => e.eskalation).length : 0;
-    return { eintraege, meine, eskalationenAusgelagert, ...zaehle(eintraege) };
-  }, [query.data, minute, istAdmin, user?.email, siehtEskalationsseite]); // eslint-disable-line react-hooks/exhaustive-deps
+    return { eintraege, meine, vertretung, eskalationenAusgelagert, ...zaehle(eintraege) };
+  }, [query.data, minute, istAdmin, user?.email, siehtEskalationsseite, vertretungKey]); // eslint-disable-line react-hooks/exhaustive-deps
   return { ...ergebnis, isLoading: query.isLoading, isError: query.isError, error: query.error };
 }

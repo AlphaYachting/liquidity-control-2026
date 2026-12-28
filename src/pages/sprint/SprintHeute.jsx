@@ -18,10 +18,14 @@ import MeinTagProjektgruppen from '@/components/sprint/heute/MeinTagProjektgrupp
 import { MeinTagZeit, MeinTagEingang, stundenVon } from '@/components/sprint/heute/MeinTagSeitenleiste';
 import MeinTagSupportTickets, { SUPPORT_TICKETS_KEY } from '@/components/sprint/heute/MeinTagSupportTickets';
 import MeinTagPost from '@/components/sprint/heute/MeinTagPost';
+import MeinTagVertretung from '@/components/sprint/heute/MeinTagVertretung';
+import MeinTagNachfassen from '@/components/sprint/heute/MeinTagNachfassen';
 import { brauchtAntwort } from '@/lib/sprint/uebernahme';
 import { RITTLER, STATUS_COLORS, todayIso } from '@/components/sprint/sprintConfig';
 import { ohneArchiv, PROJEKT_LAUFEND, istAktiv } from '@/lib/sprint/aktivFilter';
-import { gliedereMeinTag, nachProjekt } from '@/lib/sprint/meinTag';
+import { gliedereMeinTag, istAltbestand, nachProjekt } from '@/lib/sprint/meinTag';
+import { istNachzufassen } from '@/lib/sprint/nachfassen';
+import { ladeEigeneBuchungen } from '@/lib/zeit/zeitDaten';
 import { zugewiesenAnFilter } from '@/lib/sprint/zustaendige';
 
 const eindeutig = (liste) => [...new Set(liste.filter(Boolean))];
@@ -49,20 +53,25 @@ export default function SprintHeute() {
     enabled: !!email,
     queryFn: async () => {
       const tagesbeginn = new Date(`${today}T00:00:00`).toISOString();
-      const [offene, erledigtHeute, focusDays, pmProjects, settings, todayEntries, members] = await Promise.all([
+      const [offene, erledigtHeute, focusDays, pmProjects, settings, todayEntries, members, eigeneBuchungen] = await Promise.all([
         base44.entities.Ticket.filter(ohneArchiv({ ...zugewiesenAnFilter(email), status: { $ne: 'erledigt' } }), 'order', 1000),
         base44.entities.Ticket.filter(
           ohneArchiv({ ...zugewiesenAnFilter(email), status: 'erledigt', last_status_change: { $gte: tagesbeginn } }),
           '-last_status_change', 200,
         ),
-        base44.entities.FocusDay.filter({ person_email: email, day: today }),
+        base44.entities.FocusDay.filter({ person_email: email, day: { $lte: today } }, '-day', 60),
         base44.entities.Project.filter({ ...PROJEKT_LAUFEND, pm_email: email }, 'title', 500),
         base44.entities.Setting.filter({ group: 'kapazitaet' }, 'key', 50),
         base44.entities.TimeEntry.filter({ person_email: email, entry_date: today }),
         base44.entities.TeamMember.filter({ active: { $ne: false } }, 'name', 200),
+        // Dieselbe Abfrage wie die Buchungssperre — wird zusammengelegt, nicht doppelt geladen
+        ladeEigeneBuchungen(email),
       ]);
       const myTickets = [...new Map([...offene, ...erledigtHeute].map((t) => [t.id, t])).values()];
-      const focusDay = focusDays[0] || null;
+      // Zeiträume zählen mit (Abwesenheit von–bis); eine Abwesenheit geht einem Focus-Tag vor
+      const heutige = focusDays.filter((f) => (f.until || f.day) >= today);
+      const focusDay = heutige.find((f) => f.type === 'abwesend') || heutige[0] || null;
+      const idsMitZeit = new Set(eigeneBuchungen.map((e) => e.ticket_id).filter(Boolean));
 
       // Nur die Projekte, Kunden, Sprints und Etappen laden, die diese Person wirklich betreffen.
       const bekannt = new Set(pmProjects.map((p) => p.id));
@@ -100,13 +109,14 @@ export default function SprintHeute() {
       ]);
 
       const standardHours = Number(settings.find((s) => s.key === 'standard_day_hours')?.value) || 8;
-      return { myTickets, focusDay, projects, clients, milestones, standardHours, sprints, todayEntries, module, members };
+      return { myTickets, focusDay, projects, clients, milestones, standardHours, sprints, todayEntries, module, members, idsMitZeit };
     },
   });
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['sprintHeute'] });
     queryClient.invalidateQueries({ queryKey: SUPPORT_TICKETS_KEY });
+    queryClient.invalidateQueries({ queryKey: ['vertretungAufgaben'] });
   };
   const { setStatus: handleStatusChange, dialog: routineDialog } = useTicketStatus(refresh);
 
@@ -120,11 +130,13 @@ export default function SprintHeute() {
     );
   }
 
-  const { myTickets, focusDay, projects, clients, milestones, standardHours, sprints, todayEntries, module, members } = data;
+  const { myTickets, focusDay, projects, clients, milestones, standardHours, sprints, todayEntries, module, members, idsMitZeit } = data;
   const panelTicket = panelTicketId
     ? myTickets.find((t) => t.id === panelTicketId) || (supportTicket?.id === panelTicketId ? supportTicket : null)
     : null;
   const oeffneTicket = (t) => setPanelTicketId(t.id);
+  // Aufgaben, die nicht mir gehören (Support, Vertretung): Datensatz mitgeben
+  const oeffneFremdes = (t) => { setSupportTicket(t); setPanelTicketId(t.id); };
   const moduleById = Object.fromEntries(module.map((m) => [m.id, m]));
   const projectById = Object.fromEntries(projects.map((p) => [p.id, p]));
   const clientById = Object.fromEntries(clients.map((c) => [c.id, c]));
@@ -147,7 +159,10 @@ export default function SprintHeute() {
   // wandern sie in den Vorrat je Projekt — sonst wird die Seite endlos.
   const MAX_IN_ARBEIT = 8;
   const inArbeitEigen = g.inArbeit.length <= MAX_IN_ARBEIT;
-  const vorrat = inArbeitEigen ? g.ohneTermin : [...g.inArbeit, ...g.ohneTermin];
+  const altbestand = g.ohneTermin.filter((t) => istAltbestand(t, today, idsMitZeit));
+  const altIds = new Set(altbestand.map((t) => t.id));
+  const ohneTermin = g.ohneTermin.filter((t) => !altIds.has(t.id));
+  const vorrat = inArbeitEigen ? ohneTermin : [...g.inArbeit, ...ohneTermin];
   const gruppen = nachProjekt(vorrat, projectById, focusProjectId);
   const nichtsGeplant = g.ueberfaellig.length === 0 && g.heute.length === 0 && vorrat.length > 0;
   const offenGesamt = myTickets.length - g.erledigt.length;
@@ -269,6 +284,25 @@ export default function SprintHeute() {
           {/* Zugewiesene Post zuerst — ein Kunde wartet auf Antwort */}
           <MeinTagPost />
 
+          <MeinTagVertretung
+            email={email}
+            heute={today}
+            members={members}
+            onOeffnen={oeffneFremdes}
+            aktivId={panelTicketId}
+          />
+
+          <MeinTagNachfassen
+            tickets={g.wartet.filter((t) => istNachzufassen(t, today))}
+            projectById={projectById}
+            clientById={clientById}
+            projektName={projektName}
+            heute={today}
+            absender={user?.full_name || ''}
+            onOeffnen={oeffneTicket}
+            onFertig={refresh}
+          />
+
           {offenGesamt === 0 && (
             <div className="bg-white rounded-lg border border-border px-5 py-4 text-sm" style={{ color: RITTLER.textSecondary }}>
               Dir sind aktuell keine offenen Aufgaben zugewiesen.
@@ -337,6 +371,19 @@ export default function SprintHeute() {
           <KlappAbschnitt titel="Heute erledigt" anzahl={g.erledigt.length}>
             {g.erledigt.map(zeile({ mitTimer: false }))}
           </KlappAbschnitt>
+
+          <KlappAbschnitt titel="Altbestand aus aWork" anzahl={altbestand.length}>
+            <p className="text-[12.5px] mb-2" style={{ color: RITTLER.textSecondary }}>
+              Vor dem 05.10. angelegt, ohne Termin und seit über 30 Tagen unberührt. Mit „Heute&quot; oder einem Termin wandert eine Aufgabe zurück in deine Liste.
+            </p>
+            <MeinTagProjektgruppen
+              gruppen={nachProjekt(altbestand, projectById, focusProjectId)}
+              projektName={projektName}
+              projektZiel={projektZiel}
+              zeile={zeile({ variante: 'gruppe' })}
+              focusProjectId={focusProjectId}
+            />
+          </KlappAbschnitt>
         </div>
 
         <div className="space-y-5 min-w-0">
@@ -360,7 +407,7 @@ export default function SprintHeute() {
               email={email}
               istFuehrung={zugriff.darf('fuehrung')}
               members={members}
-              onOeffnen={(t) => { setSupportTicket(t); setPanelTicketId(t.id); }}
+              onOeffnen={oeffneFremdes}
               onUebernommen={refresh}
             />
           )}

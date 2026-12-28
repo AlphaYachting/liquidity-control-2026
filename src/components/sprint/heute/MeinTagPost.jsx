@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button';
 import { RITTLER, STATUS_COLORS } from '@/components/sprint/sprintConfig';
 import { Titel, KARTE } from '@/components/sprint/heute/MeinTagBausteine';
 import { usePosteingang } from '@/hooks/usePosteingang';
+import { useAuth } from '@/lib/AuthContext';
+import { useVertretungen } from '@/lib/zeit/abwesenheit';
 import EscalationThreadPreview from '@/components/crm/emails/EscalationThreadPreview';
 import ZuweisungWahl, { useTeam, nameVon } from '@/components/crm/ZuweisungWahl';
 import { KLASSE_LABEL } from '@/lib/crm/posteingang';
@@ -71,7 +73,9 @@ const abhakbar = (e) => !e.eskalation && !!(e.threadId || e.item?.id);
 // Erscheint für jede Person, unabhängig vom Zugang zum Posteingang. Endet mit der Antwort —
 // dann ist die Konversation nicht mehr unbeantwortet und verschwindet von selbst.
 export default function MeinTagPost() {
-  const post = usePosteingang();
+  const { user } = useAuth();
+  const vertretungen = useVertretungen(user?.email);
+  const post = usePosteingang({ vertretungFuer: vertretungen.map((v) => v.person_email) });
   const { data: team = [] } = useTeam();
   const [offenKey, setOffenKey] = useState(null);
   const { toast } = useToast();
@@ -130,7 +134,7 @@ export default function MeinTagPost() {
   };
 
   if (post.isLoading || post.isError) return null;
-  const liste = [...post.meine]
+  const liste = [...post.meine, ...post.vertretung]
     .filter((e) => !abgehakt[e.key])
     .sort((a, b) => (b.eskalation - a.eskalation) || (a.eingang - b.eingang));
   if (!liste.length) return null;
@@ -167,6 +171,7 @@ export default function MeinTagPost() {
             <span className="font-bold" style={{ color: e.ueberfaellig ? STATUS_COLORS.critical : RITTLER.textSecondary }}>
               {' '}· {wartezeit(e.eingang)}
             </span>
+            {e.vertretungVon && ` · in Vertretung für ${nameVon(e.vertretungVon, team)}`}
             {e.zuweisung?.quelle === 'automatisch' && ' · automatisch zugewiesen'}
             {e.zuweisung?.zugewiesen_von && e.zuweisung.quelle !== 'automatisch' && ` · von ${nameVon(e.zuweisung.zugewiesen_von, team)}`}
           </span>

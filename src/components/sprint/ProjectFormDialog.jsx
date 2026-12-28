@@ -13,6 +13,7 @@ import { finanzIdVon } from '@/lib/projekt/cockpitSicherstellen';
 import { PROJECT_TYPES, PROJECT_TYPE_ORDER, RETAINER_ARTEN, projectTypeOf } from '@/components/sprint/projectTypes';
 import ProjectTypeFields from '@/components/sprint/ProjectTypeFields';
 import { pauschalBudgetGueltig } from '@/components/sprint/PauschalBudgetFelder';
+import { regieGrenzeGueltig } from '@/components/sprint/RegieGrenzeFeld';
 import RundungsFelder from '@/components/sprint/RundungsFelder';
 import { useTeamMitglieder } from '@/components/sprint/projekt/ProjektleitungWahl';
 import { toast } from 'sonner';
@@ -108,9 +109,14 @@ export default function ProjectFormDialog({ open, onOpenChange, project, clients
 
   // Pauschalprojekt: Auftragssumme und Budgetstunden sind Pflicht (Entscheidung 06.10.2026)
   const budgetFehlt = type === 'legacy' && !pauschalBudgetGueltig(form.total_budget, form.target_hours);
+  // Regie: Stundengrenze ist beim Wechsel auf Regie Pflicht; bei bestehenden Regie-Projekten ohne Grenze
+  // bleibt Speichern möglich (nur Hinweis), eine eingetragene muss aber stimmen (28.12.2026)
+  const wirdRegie = type === 'regie' && originalType !== 'regie';
+  const grenze = Number(form.support_kontingent_stunden) || 0;
+  const grenzeFehlt = type === 'regie' && (wirdRegie || grenze !== 0) && !regieGrenzeGueltig(grenze);
 
   const handleSave = async () => {
-    if (!form.client_id || !form.title || !form.pm_email || budgetFehlt) return;
+    if (!form.client_id || !form.title || !form.pm_email || budgetFehlt || grenzeFehlt) return;
     const isContainer = type === 'container';
     const verlauf = isContainer ? pruefeVerlauf(form.kontingent_verlauf) : { zeilen: undefined };
     if (verlauf.fehler) { toast.error(verlauf.fehler); return; }
@@ -128,8 +134,9 @@ export default function ProjectFormDialog({ open, onOpenChange, project, clients
       kuerzel: (form.kuerzel || '').toLowerCase(),
       pm_email: form.pm_email,
       status: form.status,
-      total_budget: Number(form.total_budget) || 0,
-      ...(type === 'legacy' ? { target_hours: Number(form.target_hours) || 0 } : {}),
+      // Regie hat kein Budget — ein früherer Pauschalwert darf nicht stehen bleiben
+      total_budget: wirdRegie ? 0 : Number(form.total_budget) || 0,
+      ...(type === 'legacy' ? { target_hours: Number(form.target_hours) || 0 } : wirdRegie ? { target_hours: null } : {}),
       abrechnungsmodell: def.model || form.abrechnungsmodell || 'aufwand',
       is_legacy: type === 'legacy',
       rundung_minuten: Number(form.rundung_minuten) || 0,
@@ -281,17 +288,17 @@ export default function ProjectFormDialog({ open, onOpenChange, project, clients
             </Select>
           </div>
           {/* Beim Pauschalprojekt steht das Budget in den Typfeldern (Summe + Budgetstunden) */}
-          {type !== 'legacy' && (
+          {type !== 'legacy' && type !== 'regie' && (
             <div><Label>Gesamtbudget netto (EUR)</Label><Input type="number" value={form.total_budget ?? ''} onChange={(e) => setForm((f) => ({ ...f, total_budget: e.target.value }))} /></div>
           )}
 
-          <ProjectTypeFields type={type} form={form} setForm={setForm} contracts={contracts} project={project} abVorschlag={abVorschlag} user={user} />
+          <ProjectTypeFields type={type} form={form} setForm={setForm} contracts={contracts} project={project} abVorschlag={abVorschlag} user={user} regiePflicht={wirdRegie} />
 
           <RundungsFelder form={form} setForm={setForm} />
 
           <Button
             className="w-full bg-primary hover:bg-primary/90 text-white font-bold uppercase rounded"
-            disabled={saving || !form.client_id || !form.title || !form.pm_email || budgetFehlt}
+            disabled={saving || !form.client_id || !form.title || !form.pm_email || budgetFehlt || grenzeFehlt}
             onClick={handleSave}
           >
             {saving ? 'Speichert…' : 'Speichern'}

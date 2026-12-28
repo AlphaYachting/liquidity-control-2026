@@ -4,7 +4,10 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Save, Check } from 'lucide-react';
+import { STANDARD_ARBEITSTAGE } from '@/lib/zeit/arbeitsregel';
 import { PERSON_COLORS, SYSTEM_ROLES, TICKET_ROLES } from './teamRosterConfig';
+
+const WOCHENTAGE = [[1, 'Mo'], [2, 'Di'], [3, 'Mi'], [4, 'Do'], [5, 'Fr']];
 
 // Eine Person: Stammdaten, Fachrollen und Personenfarbe
 export default function TeamRosterRow({ member, onSave }) {
@@ -17,6 +20,12 @@ export default function TeamRosterRow({ member, onSave }) {
     set('roles', (draft.roles || []).includes(r)
       ? draft.roles.filter((x) => x !== r)
       : [...(draft.roles || []), r]);
+
+  const tage = draft.arbeitstage?.length ? draft.arbeitstage.map(Number) : STANDARD_ARBEITSTAGE;
+  const toggleTag = (t) => {
+    const neu = tage.includes(t) ? tage.filter((x) => x !== t) : [...tage, t].sort();
+    if (neu.length) set('arbeitstage', neu); // mindestens ein Arbeitstag
+  };
 
   const save = async () => {
     setSaving(true);
@@ -80,6 +89,26 @@ export default function TeamRosterRow({ member, onSave }) {
               </button>
             );
           })}
+        </div>
+      </div>
+
+      <div>
+        <label className="text-xs font-medium text-muted-foreground">Arbeitstage und Tagesabschluss</label>
+        <div className="flex flex-wrap items-center gap-2 mt-1.5">
+          {WOCHENTAGE.map(([t, label]) => (
+            <button
+              key={t} type="button" onClick={() => toggleTag(t)} aria-pressed={tage.includes(t)}
+              className={`text-xs w-10 py-1.5 rounded-full border transition-colors ${
+                tage.includes(t) ? 'bg-primary text-primary-foreground border-primary' : 'bg-background text-muted-foreground hover:bg-accent'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+          <label className="flex items-center gap-2 text-xs ml-2 cursor-pointer">
+            <input type="checkbox" checked={draft.zeitpflicht !== false} onChange={(e) => set('zeitpflicht', e.target.checked)} />
+            muss Tage abschließen (Erinnerung und Buchungssperre)
+          </label>
         </div>
       </div>
 

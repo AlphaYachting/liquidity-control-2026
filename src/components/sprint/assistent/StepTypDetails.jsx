@@ -3,11 +3,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import SectionLabel from '@/components/sprint/SectionLabel';
+import RegieGrenzeFeld, { regieGrenzeGueltig } from '@/components/sprint/RegieGrenzeFeld';
 import PauschalBudgetFelder, { pauschalBudgetGueltig } from '@/components/sprint/PauschalBudgetFelder';
 
 // Vollständigkeit der typspezifischen Zusatzfelder
 export function typDetailsValid(seed) {
-  if (seed.type === 'support' || seed.type === 'regie') return Number(seed.stundensatz) > 0;
+  if (seed.type === 'support') return Number(seed.stundensatz) > 0;
+  if (seed.type === 'regie') return Number(seed.stundensatz) > 0 && regieGrenzeGueltig(seed.kontingent_stunden);
   if (seed.type === 'container') return Number(seed.kontingent_stunden) > 0;
   if (seed.type === 'legacy') return pauschalBudgetGueltig(seed.budget_betrag, seed.budget_stunden);
   return true;
@@ -25,8 +27,16 @@ export default function StepTypDetails({ seed, setSeed, contracts = [] }) {
         <div>
           <Label>Stundensatz (EUR) *</Label>
           <Input type="number" value={seed.stundensatz || ''} onChange={(e) => set({ stundensatz: e.target.value })} />
-          <Label className="mt-4 block">Monatsrahmen in Stunden (optional)</Label>
-          <Input type="number" value={seed.kontingent_stunden || ''} onChange={(e) => set({ kontingent_stunden: e.target.value })} />
+          {seed.type === 'regie' ? (
+            <div className="mt-4">
+              <RegieGrenzeFeld value={seed.kontingent_stunden} onChange={(v) => set({ kontingent_stunden: v })} />
+            </div>
+          ) : (
+            <>
+              <Label className="mt-4 block">Monatsrahmen in Stunden (optional)</Label>
+              <Input type="number" value={seed.kontingent_stunden || ''} onChange={(e) => set({ kontingent_stunden: e.target.value })} />
+            </>
+          )}
         </div>
       )}
 
