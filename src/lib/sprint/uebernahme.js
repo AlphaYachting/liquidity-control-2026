@@ -112,7 +112,10 @@ export async function antworte(ticket, wert, { email, darfArchivieren = false } 
       await ticketStatusSetzen(
         { ...ticket, assignee_email: mit.assignee_email, assignee_emails: mit.assignee_emails },
         wert,
-        { folgetermin: wert === 'erledigt' ? naechsterTermin(ticket, heute) : undefined },
+        {
+          folgetermin: wert === 'erledigt' ? naechsterTermin(ticket, heute) : undefined,
+          wartet: { auf: ticket.wartet_auf || 'kunde', worauf: ticket.wartet_worauf || '' },
+        },
       );
       patch.status = wert;
       patch.last_status_change = jetzt;
