@@ -9,6 +9,7 @@ const NICHT_NEU_LADEN = new Set([
   // NICHT hier: 'uebernahme', 'support-tickets', 'sprintHeute', 'ticketHours' —
   // die hängen an Tickets und müssen nach einer Änderung frisch sein.
   'team-profile', 'zugriff-person', 'zeitStammdaten', 'pflichtAb', 'offeneTage',
+  'vertretungen', 'zeitEigenesMitglied',
   'rueckmeldungen-neu', 'rueckmeldungen-eigene', 'email-triage-count', 'crm-inbox-badge',
 ]);
 
