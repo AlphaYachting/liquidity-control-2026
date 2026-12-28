@@ -1,6 +1,7 @@
 // Die Regel für offene Arbeitstage — sie sperrt neue Buchungen, nie die Messung.
 import { werteTagAus, verschiebeTage } from './tagesAuswertung';
 import { base44 } from '@/api/base44Client';
+import { hatZeitpflicht, istEigenerArbeitstag } from './arbeitsregel';
 
 export const MAX_LUECKE = 45;
 export const RUECKBLICK_TAGE = 14;
@@ -34,9 +35,12 @@ export const abschliessbar = (auswertung) =>
 export const istAbwesend = (focusDays, tag) =>
   focusDays.some((f) => f.type === 'abwesend' && f.day <= tag && (f.until || f.day) >= tag);
 
-// Offen = vergangener Werktag, keine Abwesenheit, kein bestätigter Tagesabschluss.
-export function ermittleOffeneTage({ heute, eintraege = [], abschluesse = [], focusDays = [], pflichtAb = PFLICHT_AB }) {
+// Offen = vergangener eigener Arbeitstag (oder ein Tag mit Buchung), keine Abwesenheit,
+// kein bestätigter Tagesabschluss. mitglied = Personenstammsatz mit Arbeitstagen und Zeitpflicht.
+export function ermittleOffeneTage({ heute, eintraege = [], abschluesse = [], focusDays = [], pflichtAb = PFLICHT_AB, mitglied = null }) {
+  if (!hatZeitpflicht(mitglied)) return [];
   return vergangeneWerktage(heute)
+    .filter((tag) => istEigenerArbeitstag(tag, mitglied) || eintraege.some((e) => e.entry_date === tag))
     .filter((tag) => tag >= pflichtAb)
     .filter((tag) => !istAbwesend(focusDays, tag))
     .filter((tag) => !abschluesse.some((a) => a.tag === tag && a.bestaetigt_am))

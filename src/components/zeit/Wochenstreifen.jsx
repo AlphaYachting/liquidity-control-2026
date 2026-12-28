@@ -16,6 +16,8 @@ const zustand = (tag, pflichtAb) => {
   if (pflichtAb && tag.tag < pflichtAb) {
     return { farbe: STATUS_COLORS.neutral, text: tag.anzahl ? 'erfasst' : 'kein Abschluss nötig' };
   }
+  // Feiertag, freier Wochentag oder keine Zeitpflicht: nur mit Buchung ist etwas abzuschließen
+  if (!tag.anzahl && tag.freiText) return { farbe: STATUS_COLORS.neutral, text: tag.freiText };
   if (!tag.anzahl) return { farbe: STATUS_COLORS.neutral, text: 'nichts erfasst', offen: !tag.istHeute };
   if (tag.offenMinuten > 0) {
     return { farbe: STATUS_COLORS.attention, text: `${dauerText(tag.offenMinuten)} offen`, offen: !tag.istHeute };

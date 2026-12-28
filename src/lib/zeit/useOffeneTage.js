@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { todayIso } from '@/components/sprint/sprintConfig';
 import { ermittleOffeneTage, ladePflichtAb, PFLICHT_AB } from './offeneTage';
-import { ladeEigeneBuchungen, ladeEigeneAbschluesse, ladeEigeneAbwesenheiten } from './zeitDaten';
+import { ladeEigeneBuchungen, ladeEigeneAbschluesse, ladeEigeneAbwesenheiten, ladeEigenesMitglied } from './zeitDaten';
 
 // Stichtag — Stammdatum mit langem Zwischenspeicher.
 export function usePflichtAb() {
@@ -21,12 +21,13 @@ export function useOffeneTage(email) {
     queryKey: ['offeneTage', email, pflichtAb],
     enabled: !!email,
     queryFn: async () => {
-      const [eintraege, abschluesse, focusDays] = await Promise.all([
+      const [eintraege, abschluesse, focusDays, mitglied] = await Promise.all([
         ladeEigeneBuchungen(email),
         ladeEigeneAbschluesse(email),
         ladeEigeneAbwesenheiten(email),
+        ladeEigenesMitglied(email),
       ]);
-      return ermittleOffeneTage({ heute: todayIso(), eintraege, abschluesse, focusDays, pflichtAb });
+      return ermittleOffeneTage({ heute: todayIso(), eintraege, abschluesse, focusDays, pflichtAb, mitglied });
     },
   });
 

@@ -1,5 +1,10 @@
 // SCHRITT 10 — Morgens eine Erinnerung an jede Person mit offenen Tagen.
 // Keine Meldung an Vorgesetzte: die Buchungssperre wirkt bereits.
+// Seit 28.12.2026 nur noch bei echtem Bedarf (vorher 120 Mails in vier Wochen, auch am 25.12.):
+// Arbeitstage je Person, Feiertage, Abwesenheiten und Zeitpflicht stehen in shared/arbeitsregel.js.
+import { tageFuerErinnerung } from '../../shared/arbeitsregel.js';
+
+const APP_URL = 'https://riflow.base44.app';
 
 const RUECKBLICK = 14;
 // Erst ab diesem Tag wird ein Tagesabschluss eingefordert. Tage davor gelten
@@ -16,18 +21,6 @@ const dauerText = (min) => {
 
 const fmt = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
 
-// Vergangene Werktage vor heute, ältester zuerst
-function vergangeneWerktage(today) {
-  const out = [];
-  for (let i = RUECKBLICK; i >= 1; i -= 1) {
-    const d = new Date(`${today}T12:00:00Z`);
-    d.setUTCDate(d.getUTCDate() - i);
-    const wt = d.getUTCDay();
-    if (wt >= 1 && wt <= 5) out.push(d.toISOString().slice(0, 10));
-  }
-  return out;
-}
-
 export async function schritt10(ctx) {
   const sr = ctx.base44.asServiceRole.entities;
   const [members, abschluesse, eintraege, focusDays, settingRows] = await Promise.all([
@@ -41,18 +34,23 @@ export async function schritt10(ctx) {
   const settingWert = String(settingRows[0]?.value || '').slice(0, 10);
   const pflichtAb = /^\d{4}-\d{2}-\d{2}$/.test(settingWert) ? settingWert : PFLICHT_AB;
 
-  const tage = vergangeneWerktage(ctx.today).filter((t) => t >= pflichtAb);
   let n = 0;
 
   for (const member of members) {
-    const abwesend = focusDays.filter((f) => f.person_email === member.email && f.type === 'abwesend');
-    const offen = tage
-      .filter((t) => !abwesend.some((f) => f.day <= t && (f.until || f.day) >= t))
-      .filter((t) => !abschluesse.some((a) => a.person_email === member.email && a.tag === t && a.bestaetigt_am))
+    const eigene = eintraege.filter((e) => e.person_email === member.email);
+    const offen = tageFuerErinnerung({
+      heute: ctx.today,
+      mitglied: member,
+      eintraege: eigene,
+      abschluesse: abschluesse.filter((a) => a.person_email === member.email),
+      abwesenheiten: focusDays.filter((f) => f.person_email === member.email),
+      pflichtAb,
+      rueckblick: RUECKBLICK,
+    })
       .map((t) => ({
         tag: t,
-        gebucht: eintraege
-          .filter((e) => e.person_email === member.email && e.entry_date === t)
+        gebucht: eigene
+          .filter((e) => e.entry_date === t)
           .reduce((s, e) => s + (Number(e.duration_minutes) || 0), 0),
       }));
 
@@ -66,10 +64,10 @@ export async function schritt10(ctx) {
       to: member.email,
       from_name: 'Rittler & Co.',
       subject: `${offen.length} offene${offen.length === 1 ? 'r' : ''} Arbeitstag${offen.length === 1 ? '' : 'e'}`,
-      body: `Hallo ${member.name},\n\nfolgende Tage sind noch nicht abgeschlossen:\n\n${zeilen}\n\nSolange ein Tag offen ist, wird keine neue Zeit gebucht — der Timer läuft aber weiter.\n\nZeiten öffnen: ${ctx.appUrl || ''}/zeiten`,
+      body: `Hallo ${member.name},\n\nfolgende Tage sind noch nicht abgeschlossen:\n\n${zeilen}\n\nSolange ein Tag offen ist, wird keine neue Zeit gebucht — der Timer läuft aber weiter.\n\nZeiten öffnen: ${ctx.appUrl || APP_URL}/zeiten`,
     }).catch((e) => ctx.errors.push(`Erinnerung offene Tage an ${member.email} fehlgeschlagen: ${e.message}`));
     n += 1;
   }
 
-  return { processed: n, detail: `${tage.length} Werktage geprüft` };
+  return { processed: n, detail: `${members.length} Personen, ${RUECKBLICK} Tage geprüft` };
 }

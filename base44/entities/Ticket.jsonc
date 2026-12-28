@@ -234,6 +234,11 @@
       "format": "date",
       "type": "string"
     },
+    "nachgefasst_am": {
+      "description": "Bei Status wartet: wann zuletzt nachgefasst wurde \u2014 ab hier zaehlen die Arbeitstage bis zur naechsten Erinnerung",
+      "format": "date",
+      "type": "string"
+    },
     "wartet_worauf": {
       "description": "Worauf genau gewartet wird (Freigabe, Texte, Zugangsdaten \u2026)",
       "type": "string"

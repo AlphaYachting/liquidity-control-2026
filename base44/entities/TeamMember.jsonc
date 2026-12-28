@@ -61,6 +61,18 @@
     "active": {
       "type": "boolean",
       "default": true
+    },
+    "arbeitstage": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "description": "Eigene Arbeitstage, 1 = Montag bis 5 = Freitag. Leer = Montag bis Freitag. An anderen Tagen wird kein Tagesabschluss verlangt."
+    },
+    "zeitpflicht": {
+      "type": "boolean",
+      "default": true,
+      "description": "false = kein Tagesabschluss noetig, keine Erinnerungsmail und keine Buchungssperre (z. B. Geschaeftsfuehrung, Externe)"
     }
   },
   "required": [

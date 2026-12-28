@@ -15,6 +15,10 @@
       "format": "date",
       "description": "Enddatum bei mehrt\u00e4giger Zuweisung, z. B. Urlaubswoche"
     },
+    "vertretung_email": {
+      "type": "string",
+      "description": "Nur bei Abwesenheit: Diese Person sieht in der Zeit f\u00e4llige Aufgaben, Routinen und Post in ihrem Mein Tag. Die Zust\u00e4ndigkeit am Ticket bleibt unver\u00e4ndert."
+    },
     "project_id": {
       "type": "string",
       "description": "leer bei Reaktionstag oder Abwesenheit"

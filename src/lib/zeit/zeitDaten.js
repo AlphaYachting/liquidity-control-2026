@@ -16,6 +16,13 @@ export const ladeStammdaten = () => queryClientInstance.fetchQuery({
   },
 });
 
+// Eigener Personenstammsatz (Arbeitstage, Zeitpflicht) — ändert sich selten
+export const ladeEigenesMitglied = (email) => queryClientInstance.fetchQuery({
+  queryKey: ['zeitEigenesMitglied', email],
+  staleTime: 5 * 60 * 1000,
+  queryFn: async () => (await base44.entities.TeamMember.filter({ email }, 'name', 1))[0] || null,
+});
+
 export const ladeEigeneBuchungen = (email) => queryClientInstance.fetchQuery({
   queryKey: ['zeitEigeneBuchungen', email],
   staleTime: 2000,

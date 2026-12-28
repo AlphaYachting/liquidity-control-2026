@@ -10,11 +10,12 @@ import { verrechneteMinutenGesamt } from '@/lib/zeit/rundung';
 
 const summe = (rows) => rows.reduce((s, e) => s + (Number(e.duration_minutes) || 0), 0);
 
-// Erscheint erst, wenn alle fünf Tage abgeschlossen sind.
-export default function WocheBestaetigen({ tage, abschluesse, eintraege, projektLabel, email, projekteById = {}, settings = {}, onSaved }) {
+// Erscheint erst, wenn alle Arbeitstage abgeschlossen sind. istFrei(tag): kein Arbeitstag und nichts gebucht.
+export default function WocheBestaetigen({ tage, abschluesse, eintraege, projektLabel, email, projekteById = {}, settings = {}, onSaved, istFrei = () => false }) {
   const [busy, setBusy] = useState(false);
   const montag = tage[0];
-  const alleAb = tage.every((t) => abschluesse.some((a) => a.tag === t && a.bestaetigt_am));
+  const alleAb = tage.every((t) => abschluesse.some((a) => a.tag === t && a.bestaetigt_am) || istFrei(t))
+    && tage.some((t) => abschluesse.some((a) => a.tag === t && a.bestaetigt_am));
   if (!alleAb) return null;
 
   const wochenEintraege = eintraege.filter((e) => tage.includes(e.entry_date));
