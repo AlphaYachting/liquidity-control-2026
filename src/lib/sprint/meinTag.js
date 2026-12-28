@@ -35,11 +35,12 @@ export function gliedereMeinTag(tickets, heute) {
   return g;
 }
 
-// ALTBESTAND (28.12.2026): aus aWork übernommen, nie eingeplant und seither nicht angefasst.
+// ALTBESTAND (28.12.2026): aus aWork übernommen, ohne Termin, seit 30 Tagen ohne Statuswechsel und ohne eigene Zeit
+// — auch wenn „in Arbeit“ dransteht.
 // Reine Ansicht — die Aufgaben bleiben unverändert offen und lassen sich jederzeit einplanen.
 export const APP_START = '2026-10-05';
 export function istAltbestand(t, heute, idsMitZeit) {
-  return t.status === 'offen' && !t.planned_for
+  return ['offen', 'in_arbeit'].includes(t.status) && !t.planned_for
     && String(t.created_date || '').slice(0, 10) < APP_START
     && String(t.last_status_change || '').slice(0, 10) < addCalendarDays(heute, -30)
     && !idsMitZeit.has(t.id);

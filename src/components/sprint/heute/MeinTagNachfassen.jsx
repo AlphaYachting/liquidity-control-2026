@@ -20,7 +20,7 @@ function EntwurfDialog({ entwurf, onClose, onNachgefasst }) {
     try {
       await navigator.clipboard.writeText(daten.text);
       toast({ description: 'Text kopiert.' });
-    } catch (_) {
+    } catch {
       toast({ variant: 'destructive', description: 'Kopieren nicht möglich — bitte den Text markieren.' });
     }
   };

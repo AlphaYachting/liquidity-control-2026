@@ -152,17 +152,18 @@ export default function SprintHeute() {
 
   // Pausierte und abgeschlossene Projekte erzeugen keine Arbeit in „Mein Tag"
   const aktiveIds = new Set(projects.filter(istAktiv).map((p) => p.id));
-  const g = gliedereMeinTag(myTickets.filter((t) => aktiveIds.has(t.project_id)), today);
+  const eigeneAktive = myTickets.filter((t) => aktiveIds.has(t.project_id));
+  // Unberührtes aus aWork steht gesammelt ganz unten und zählt oben nicht mit
+  const altbestand = eigeneAktive.filter((t) => istAltbestand(t, today, idsMitZeit));
+  const altIds = new Set(altbestand.map((t) => t.id));
+  const g = gliedereMeinTag(eigeneAktive.filter((t) => !altIds.has(t.id)), today);
   const focusProjectId = focusDay?.type === 'focus' ? focusDay.project_id : null;
   const focusProject = focusProjectId ? projectById[focusProjectId] : null;
   // Wenige laufende Aufgaben stehen als eigene Liste; sind es viele (z. B. nach einem Import),
   // wandern sie in den Vorrat je Projekt — sonst wird die Seite endlos.
   const MAX_IN_ARBEIT = 8;
   const inArbeitEigen = g.inArbeit.length <= MAX_IN_ARBEIT;
-  const altbestand = g.ohneTermin.filter((t) => istAltbestand(t, today, idsMitZeit));
-  const altIds = new Set(altbestand.map((t) => t.id));
-  const ohneTermin = g.ohneTermin.filter((t) => !altIds.has(t.id));
-  const vorrat = inArbeitEigen ? ohneTermin : [...g.inArbeit, ...ohneTermin];
+  const vorrat = inArbeitEigen ? g.ohneTermin : [...g.inArbeit, ...g.ohneTermin];
   const gruppen = nachProjekt(vorrat, projectById, focusProjectId);
   const nichtsGeplant = g.ueberfaellig.length === 0 && g.heute.length === 0 && vorrat.length > 0;
   const offenGesamt = myTickets.length - g.erledigt.length;
@@ -374,7 +375,7 @@ export default function SprintHeute() {
 
           <KlappAbschnitt titel="Altbestand aus aWork" anzahl={altbestand.length}>
             <p className="text-[12.5px] mb-2" style={{ color: RITTLER.textSecondary }}>
-              Vor dem 05.10. angelegt, ohne Termin und seit über 30 Tagen unberührt. Mit „Heute&quot; oder einem Termin wandert eine Aufgabe zurück in deine Liste.
+              Vor dem 05.10. angelegt, ohne Termin, seit über 30 Tagen kein Statuswechsel und keine eigene Zeit darauf. Mit „Heute&quot; oder einem Termin wandert eine Aufgabe zurück in deine Liste.
             </p>
             <MeinTagProjektgruppen
               gruppen={nachProjekt(altbestand, projectById, focusProjectId)}
