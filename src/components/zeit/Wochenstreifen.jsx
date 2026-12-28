@@ -10,7 +10,7 @@ const zustand = (tag, pflichtAb) => {
     const text = tag.grund === 'frei' ? 'nicht anwesend' : tag.grund === 'abwesend' ? 'abwesend' : 'abgeschlossen';
     return { farbe: STATUS_COLORS.done, text };
   }
-  if (tag.istZukunft) return { farbe: STATUS_COLORS.neutral, text: 'noch nicht dran' };
+  if (tag.istZukunft) return { farbe: STATUS_COLORS.neutral, text: tag.freiText || 'noch nicht dran' };
   // Vor dem Stichtag wird kein Abschluss eingefordert — also auch kein oranger
   // Rahmen und kein "offen". Der Streifen darf nicht mahnen, wo keine Pflicht ist.
   if (pflichtAb && tag.tag < pflichtAb) {
