@@ -145,7 +145,7 @@ export function freigabeRecht(email, einst, { inhaberAbwesend = false } = {}) {
 // Die Vertretung entscheidet nie über eigene Anträge und sieht weder Arztbesuche noch Krankmeldungen.
 // Auch eine Korrektur an einem Arzt-Stempel verrät den Arztbesuch und bleibt beim Inhaber.
 const NUR_INHABER = ['arzt', 'krank'];
-const betrifftArzt = (a) => [a.vorher?.art, a.nachher?.art].some((x) => String(x || '').startsWith('arzt'));
+const betrifftArzt = (a) => [a.vorher?.art, a.nachher?.art, a.nachher?.paar].some((x) => String(x || '').startsWith('arzt'));
 export function darfEntscheiden(recht, wer, antrag) {
   if (recht === 'voll') return true;
   if (recht !== 'vertretung') return false;

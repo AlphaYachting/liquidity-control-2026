@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,7 +35,10 @@ const ANLAESSE = ['Pflegefreistellung', 'Behördenweg', 'Umzug', 'Hochzeit', 'To
 
 function Eintragen({ stand, email, onKrank }) {
   const { toast } = useToast();
+  const { search } = useLocation();
+  const gewuenscht = new URLSearchParams(search).get('art');
   const [art, setArt] = useState('urlaub');
+  useEffect(() => { if (ART[gewuenscht]) setArt(gewuenscht); }, [gewuenscht, search]);
   const [f, setF] = useState({ von: '', bis: '', vt: '', anlass: ANLAESSE[0], ab: '', bisUhr: '' });
   const [vorgang, setVorgang] = useState(vorgangsnummer);
   const [sendet, setSendet] = useState(false);
@@ -101,7 +105,7 @@ function Eintragen({ stand, email, onKrank }) {
             ? <p><b>{tage} {tage === 1 ? 'Urlaubstag' : 'Urlaubstage'}</b>{rest !== null && `, danach noch ${rest} frei`}. Freie Tage und Feiertage sind abgezogen.</p>
             : <p>Freie Tage und Feiertage werden automatisch abgezogen.</p>)}
           {art === 'zeitausgleich' && <p>{zeitraum ? <><b>{dauer(stunden)} h</b> vom Zeitkonto{stand.zeitkonto ? `, danach ${saldo(stand.zeitkonto.saldoMin - stunden)} h` : ''}.</> : 'Die Sollzeit dieser Tage geht vom Zeitkonto ab.'}</p>}
-          {art === 'arzt' && <p>Am Tag selbst wählst du oben „Zum Arzt“ und danach „Zurück“. Liegt der Termin vor Arbeitsbeginn, reicht „Kommen“. Die Zeit zählt, sobald sie freigegeben ist.</p>}
+          {art === 'arzt' && <p>Am Tag selbst drückst du oben „Zum Arzt“ und danach „Zurück“. Liegt der Termin vor Arbeitsbeginn, reicht „Kommen“. Die Zeit zählt, sobald sie freigegeben ist. Einen vergessenen Arztbesuch trägst du in der Woche am jeweiligen Tag nach.</p>}
           {art === 'krank' && <p><b>Gilt ab sofort.</b> Alfons sieht die Meldung, die Kollegen sehen nur „abwesend“. Dein nächstes „Kommen“ beendet den Krankenstand von selbst.</p>}
           {art === 'freistellung' && <p>{zeitraum && <b>{tage} {tage === 1 ? 'Arbeitstag' : 'Arbeitstage'}. </b>}Belastet weder Urlaub noch Zeitkonto.</p>}
           {rest !== null && rest < 0 && art === 'urlaub' && <p style={{ color: STATUS_COLORS.attention }}>Das sind mehr Tage, als du frei hast. Alfons sieht das beim Entscheiden.</p>}

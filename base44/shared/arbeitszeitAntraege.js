@@ -17,11 +17,20 @@ const fehler = (text) => ({ fehler: text });
 // Reine Prüfungen
 
 // Stempel des Tages, wie sie NACH dem Antrag aussähen
+// Zusammengehörige Stempel in EINEM Antrag: vergessene Pause, Arztbesuch oder ganzer Arbeitsblock von–bis.
+// Einzeln ginge es nicht: Das zweite Stück passt erst, wenn das erste schon freigegeben ist.
+export const PAARE = { block: ['kommen', 'gehen'], pause: ['pause_start', 'pause_ende'], arzt: ['arzt_start', 'arzt_ende'] };
+const loeschIds = (antrag) => new Set([antrag.ziel_id, ...(antrag.nachher?.ids || [])].filter(Boolean));
+
 export function stempelNachAntrag(stempel, antrag) {
   const gueltig = stempel.filter((s) => (s.status || 'gueltig') === 'gueltig');
   const n = antrag.nachher || {};
   if (antrag.art === 'aendern') return gueltig.map((s) => (s.id === antrag.ziel_id ? { ...s, zeit: iso(n.zeit) } : s));
-  if (antrag.art === 'loeschen') return gueltig.filter((s) => s.id !== antrag.ziel_id);
+  if (antrag.art === 'loeschen') { const weg = loeschIds(antrag); return gueltig.filter((s) => !weg.has(s.id)); }
+  if (antrag.art === 'nachtragen' && PAARE[n.paar]) {
+    const [a, b] = PAARE[n.paar];
+    return [...gueltig, { id: '__neu1', art: a, zeit: iso(n.von), status: 'gueltig', created_date: '9999' }, { id: '__neu2', art: b, zeit: iso(n.bis), status: 'gueltig', created_date: '9999' }];
+  }
   if (antrag.art === 'nachtragen') return [...gueltig, { id: '__neu', art: n.art, zeit: iso(n.zeit), status: 'gueltig', created_date: '9999' }];
   if (antrag.art === 'gehen_angeben') {
     const ohneAuto = gueltig.filter((s) => s.id !== antrag._autoGehenId);
@@ -32,19 +41,31 @@ export function stempelNachAntrag(stempel, antrag) {
 
 export function pruefeStempelAntrag({ stempel, antrag, jetztIso }) {
   const n = antrag.nachher || {};
-  if (['aendern', 'nachtragen', 'gehen_angeben'].includes(antrag.art)) {
+  const paar = antrag.art === 'nachtragen' && n.paar !== undefined;
+  if (paar) {
+    if (!PAARE[n.paar]) return 'Was fehlt, ist nicht angegeben';
+    if (!istZeit(n.von) || !istZeit(n.bis)) return 'Von und Bis fehlen';
+    if (iso(n.bis) <= iso(n.von)) return '„Bis“ muss nach „Von“ liegen';
+    if (iso(n.bis) > jetztIso) return 'Eine Zeit in der Zukunft ist nicht möglich';
+    if (wienTag(n.von) !== antrag.tag || wienTag(n.bis) !== antrag.tag) return 'Von und Bis müssen am selben Tag liegen';
+  } else if (['aendern', 'nachtragen', 'gehen_angeben'].includes(antrag.art)) {
     if (!istZeit(n.zeit)) return 'Uhrzeit fehlt';
     if (iso(n.zeit) > jetztIso) return 'Eine Zeit in der Zukunft ist nicht möglich';
     if (wienTag(n.zeit) !== antrag.tag) return 'Die Zeit muss am selben Tag liegen';
   }
-  if (antrag.art === 'nachtragen' && !STEMPEL_ARTEN.includes(n.art)) return 'Art des Stempels fehlt';
+  if (!paar && antrag.art === 'nachtragen' && !STEMPEL_ARTEN.includes(n.art)) return 'Art des Stempels fehlt';
   if (['aendern', 'loeschen'].includes(antrag.art)) {
     const s = stempel.find((x) => x.id === antrag.ziel_id);
     if (!s || (s.status || 'gueltig') !== 'gueltig') return 'Dieser Stempel gilt nicht mehr';
+    if (antrag.art === 'loeschen' && [...loeschIds(antrag)].some((id) => !stempel.some((x) => x.id === id && (x.status || 'gueltig') === 'gueltig'))) return 'Diese Stempel gelten nicht mehr';
   }
   const nachher = stempelNachAntrag(stempel, antrag);
   const { konflikte } = spieleAb(nachher);
-  if (konflikte.length) return 'Danach würde die Reihenfolge nicht mehr stimmen (z. B. Gehen vor Kommen, zwei Mal Kommen)';
+  if (konflikte.length) {
+    if (n.paar === 'block') return 'Überschneidet sich mit einer schon gestempelten Zeit';
+    if (paar) return 'Muss innerhalb von Kommen und Gehen liegen und darf sich nicht mit einer Pause oder einem Arztbesuch überschneiden';
+    return 'Danach würde die Reihenfolge nicht mehr stimmen (z. B. Gehen vor Kommen, zwei Mal Kommen)';
+  }
   return null;
 }
 
@@ -165,7 +186,8 @@ async function pruefen(db, email, antrag, jetztIso, stempelt) {
     const f = pruefeStempelAntrag({ stempel, antrag, jetztIso });
     if (f) return fehler(f);
     const ziel = stempel.find((s) => s.id === antrag.ziel_id);
-    return { vorher: ziel ? { art: ziel.art, zeit: ziel.zeit, quelle: ziel.quelle } : {}, stempel, buchungen };
+    const letzter = antrag.art === 'loeschen' ? stempel.filter((s) => loeschIds(antrag).has(s.id)).map((s) => s.zeit).sort().pop() : null;
+    return { vorher: ziel ? { art: ziel.art, zeit: ziel.zeit, quelle: ziel.quelle, ...(letzter && letzter !== ziel.zeit ? { bis: letzter } : {}) } : {}, stempel, buchungen };
   }
   const buchung = antrag.ziel_id ? buchungen.find((b) => b.id === antrag.ziel_id) || null : null;
   if (buchung && buchung.person_email !== email) return fehler('Fremde Buchung');
@@ -213,7 +235,12 @@ async function anwenden(db, antrag, wer, jetztIso, stempelt) {
 
   if (antrag.ziel === 'stempel') {
     const basis = { person_email: email, tag: antrag.tag, quelle: 'antrag', status: 'gueltig', antrag_id: antrag.id, erfasst_von: wer };
-    if (antrag.art === 'nachtragen') {
+    if (antrag.art === 'nachtragen' && PAARE[n.paar]) {
+      const [a, b] = PAARE[n.paar];
+      const erster = await db.Stempel.create({ ...basis, art: a, zeit: iso(n.von) });
+      const zweiter = await db.Stempel.create({ ...basis, art: b, zeit: iso(n.bis) });
+      ids.push(erster.id, zweiter.id);
+    } else if (antrag.art === 'nachtragen') {
       const s = await db.Stempel.create({ ...basis, art: n.art, zeit: iso(n.zeit) });
       ids.push(s.id);
     } else if (antrag.art === 'aendern') {
@@ -222,8 +249,10 @@ async function anwenden(db, antrag, wer, jetztIso, stempelt) {
       await db.Stempel.update(alt.id, { status: 'storniert', ersetzt_durch: s.id, status_grund: `Zeitantrag ${antrag.id}` });
       ids.push(s.id, alt.id);
     } else if (antrag.art === 'loeschen') {
-      await db.Stempel.update(antrag.ziel_id, { status: 'storniert', status_grund: `Zeitantrag ${antrag.id}` });
-      ids.push(antrag.ziel_id);
+      for (const id of loeschIds(antrag)) {
+        await db.Stempel.update(id, { status: 'storniert', status_grund: `Zeitantrag ${antrag.id}` });
+        ids.push(id);
+      }
     } else if (antrag.art === 'gehen_angeben') {
       const auto = pruef.stempel.find((s) => s.id === geprueft._autoGehenId);
       const s = await db.Stempel.create({ ...basis, art: 'gehen', zeit: iso(n.zeit) });
@@ -300,7 +329,11 @@ export async function antraegeEntscheiden(db, wer, { ids = [], entscheidung, kom
     // Geänderte Stempel können einen Arztbesuch am selben Tag verlängern oder verkürzen. Entscheidet die
     // Vertretung, geht ein schon freigegebener Arztbesuch dann noch einmal an den Inhaber.
     if (a.ziel === 'stempel' && a.art !== 'arzt') {
-      await arztAntragAbgleichen(db, a.person_email, a.tag, await ladeStempel(db, a.person_email, a.tag), { neuOffen: recht !== 'voll' }).catch(() => null);
+      const arzt = await arztAntragAbgleichen(db, a.person_email, a.tag, await ladeStempel(db, a.person_email, a.tag), { neuOffen: recht !== 'voll' }).catch(() => null);
+      // Ein nachgetragener Arztbesuch ist mit dieser Freigabe entschieden — kein zweiter Antrag dazu
+      if (arzt?.status === 'offen' && a.nachher?.paar === 'arzt' && recht === 'voll') {
+        await db.Zeitantrag.update(arzt.id, { status: 'genehmigt', entschieden_von: wer, entschieden_am: jetztIso, ...(a.nachweis_uri ? { nachweis_uri: a.nachweis_uri, nachweis_name: a.nachweis_name } : {}) });
+      }
     }
     betroffen.add(`${a.person_email}|${a.tag}`);
     ergebnis.push({ id: a.id, status: 'genehmigt' });

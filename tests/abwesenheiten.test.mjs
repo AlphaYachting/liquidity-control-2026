@@ -1,7 +1,7 @@
 // Prüfskript: Arztbesuch, Homeoffice, Urlaub, Krank, Vertretung, Vorsortierung. node tests/abwesenheiten.test.mjs
 import assert from 'node:assert/strict';
 import { wienZeitpunkt, leseEinstellungen, urlaubsStand, zeitkontoStand } from '../base44/shared/arbeitszeitKern.js';
-import { stempelnAblauf, statusAntwort, statusAbfrage } from '../base44/shared/arbeitszeitDaten.js';
+import { stempelnAblauf, statusAntwort, statusAbfrage, ortSetzen } from '../base44/shared/arbeitszeitDaten.js';
 import { antragStellen, antraegeEntscheiden } from '../base44/shared/arbeitszeitAntraege.js';
 import { beantragen, krankmelden, krankBis, arzttermin, zurueckziehen, abwesenheitEntscheiden, abwesenheitStand, nachweisAnhaengen } from '../base44/shared/abwesenheiten.js';
 import { freigabenListe } from '../base44/shared/freigaben.js';
@@ -246,6 +246,76 @@ await fall('Zeitkonto und Urlaubskonto von Hand gerechnet', async () => {
   assert.equal(k.saldoMin, 100 + 30 - 510 - 510);
   assert.equal(urlaubsStand({ email: C, konto, abwesenheiten: abw, heute: '2027-01-15', einst }).frei, 2);
   assert.equal(urlaubsStand({ email: C, konto, abwesenheiten: abw, heute: '2028-01-03', einst }).frei, 27);
+});
+
+const nachtrag = (db, wer, paar, von, bis, jetzt, tag = MO) => antragStellen(db, wer, { ziel: 'stempel', art: 'nachtragen', tag, nachher: { paar, von: zi(tag, von), bis: zi(tag, bis) }, grund: 'Vergessen zu stempeln', vorgang_id: `${paar}${von}` }, jetzt);
+
+await fall('Vergessene Pause, vergessener Arztbesuch und ganzer Tag je in einem Antrag', async () => {
+  const db = speicherDb();
+  await st(db, C, 'kommen', '08:00'); await st(db, C, 'gehen', '16:30');
+  const p = await nachtrag(db, C, 'pause', '12:00', '12:30', z(MO, '17:00'));
+  assert.ok(!p.fehler, p.fehler);
+  assert.ok((await nachtrag(db, C, 'pause', '16:00', '17:00', z(MO, '17:30'))).fehler, 'ragt über Gehen hinaus');
+  assert.ok((await nachtrag(db, C, 'block', '07:00', '09:00', z(MO, '17:30'))).fehler, 'überschneidet');
+  assert.ok((await nachtrag(db, C, 'pause', '13:00', '12:50', z(MO, '17:30'))).fehler, 'bis vor von');
+  await antraegeEntscheiden(db, A, { ids: [p.antrag.id], entscheidung: 'genehmigt' }, z(MO, '18:00'));
+  assert.equal(db.Tagesnachweis.rows[0].arbeitszeit_min, 480);
+  const a = await nachtrag(db, C, 'arzt', '10:00', '11:00', z(MO, '18:00'));
+  await nachweisAnhaengen(db, C, { ziel: 'antrag', id: a.antrag.id, uri: 'priv://a', name: 'a.pdf' });
+  let l = await freigabenListe(db, A, einst, z(MO, '18:10'));
+  assert.equal(l.unauffaellig[0].warum, 'Zeitbestätigung liegt bei');
+  await antraegeEntscheiden(db, A, { ids: [a.antrag.id], entscheidung: 'genehmigt' }, z(MO, '18:10'));
+  l = await freigabenListe(db, A, einst, z(MO, '18:20'));
+  assert.equal(l.unauffaellig.length + l.ansehen.length, 0, 'kein zweiter Antrag zum selben Arztbesuch');
+  assert.equal(db.Tagesnachweis.rows[0].arbeitszeit_min, 480);
+  // Ganzer Tag
+  const b = await nachtrag(db, C, 'block', '08:00', '16:30', z('2027-01-13', '09:00'), DI);
+  l = await freigabenListe(db, A, einst, z('2027-01-13', '09:10'));
+  assert.equal(l.ansehen[0].warum, 'Tool an diesem Tag nicht geöffnet, keine gemessene Buchung');
+  await antraegeEntscheiden(db, A, { ids: [b.antrag.id], entscheidung: 'genehmigt' }, z('2027-01-13', '10:00'));
+  assert.equal(db.Tagesnachweis.rows.find((x) => x.tag === DI).arbeitszeit_min, 510);
+});
+
+await fall('Vertretung sieht einen nachgetragenen Arztbesuch nicht', async () => {
+  const db = speicherDb();
+  await st(db, C, 'kommen', '08:00'); await st(db, C, 'gehen', '16:30');
+  const a = await nachtrag(db, C, 'arzt', '10:00', '11:00', z(MO, '17:00'));
+  db.Setting.rows.find((s) => s.key === 'arbeitszeit_vertretung').value = JSON.stringify({ email: S, aktiv: true });
+  const e = leseEinstellungen(db.Setting.rows);
+  const l = await freigabenListe(db, S, e, z(MO, '17:00'));
+  assert.equal(l.ansehen.length + l.unauffaellig.length + l.termine.length, 0);
+  assert.ok((await antraegeEntscheiden(db, S, { ids: [a.antrag.id], entscheidung: 'genehmigt' }, z(MO, '17:00'))).ergebnis[0].fehler);
+});
+
+await fall('Pause, Arztbesuch und ganzen Block entfernen', async () => {
+  const db = speicherDb();
+  for (const [art, u] of [['kommen', '08:00'], ['pause_start', '12:00'], ['pause_ende', '12:20'], ['arzt_start', '14:00'], ['arzt_ende', '15:00'], ['gehen', '16:00']]) await st(db, C, art, u);
+  const id = (art) => db.Stempel.rows.find((s) => s.art === art).id;
+  const weg = async (ids) => { const r = await antragStellen(db, C, { ziel: 'stempel', art: 'loeschen', ziel_id: ids[0], tag: MO, nachher: { ids }, grund: 'Versehentlich gedrückt' }, z(MO, '17:00')); assert.ok(!r.fehler, r.fehler); await antraegeEntscheiden(db, A, { ids: [r.antrag.id], entscheidung: 'genehmigt' }, z(MO, '17:10')); return r.antrag; };
+  const a = await weg([id('pause_start'), id('pause_ende')]);
+  assert.equal(a.vorher.bis, zi(MO, '12:20'));
+  assert.equal(db.Tagesnachweis.rows[0].arbeitszeit_min, 420);
+  await weg([id('arzt_start'), id('arzt_ende')]);
+  assert.equal(db.Tagesnachweis.rows[0].arbeitszeit_min, 480);
+  assert.equal(db.Zeitantrag.rows.find((x) => x.art === 'arzt').status, 'zurueckgezogen');
+  await weg([id('kommen'), id('gehen')]);
+  assert.equal(db.Tagesnachweis.rows[0].arbeitszeit_min, 0);
+});
+
+await fall('Bestätigung nach Ablehnung nachgereicht; Termin heute im Stand; Homeoffice umstellen', async () => {
+  const db = speicherDb();
+  await arzttermin(db, C, { von: MO, ab_uhr: '14:00', vorgang_id: 't' }, z('2027-01-08', '10:00'));
+  assert.equal((await freigabenListe(db, A, einst, z(MO, '07:00'))).termine.length, 1);
+  const k = await st(db, C, 'kommen', '08:00');
+  assert.equal(k.stand.arztHeute, '14:00');
+  assert.equal((await ortSetzen(db, C, 'homeoffice', z(MO, '09:00'))).heute.ort, 'homeoffice');
+  await st(db, C, 'arzt_start', '14:00');
+  const e = await st(db, C, 'arzt_ende', '15:00');
+  assert.equal(e.stand.arztHeute, null);
+  const id = db.Zeitantrag.rows[0].id;
+  await antraegeEntscheiden(db, A, { ids: [id], entscheidung: 'abgelehnt', kommentar: 'Bestätigung fehlt' }, z(MO, '16:00'));
+  await nachweisAnhaengen(db, C, { ziel: 'antrag', id, uri: 'priv://x', name: 'b.pdf' });
+  assert.equal(db.Zeitantrag.rows[0].status, 'offen');
 });
 
 console.log(`\n${n} Fälle bestanden`);

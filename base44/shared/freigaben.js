@@ -20,8 +20,8 @@ const mail = (v) => String(v || '').toLowerCase();
 // Einstufung eines Antrags. Ergebnis: { unauffaellig, warum, wirkungMin }
 export function stufeEin(antrag, { stempel = [], buchungen = [], ersterAufruf = null, anzahl30 = 0, jetztIso = new Date().toISOString() } = {}) {
   const n = antrag.nachher || {};
-  if (antrag.art === 'arzt') {
-    const min = Number(n.minuten) || 0;
+  if (antrag.art === 'arzt' || n.paar === 'arzt') {
+    const min = n.paar ? minZwischen(n.von, n.bis) : Number(n.minuten) || 0;
     if (!antrag.nachweis_uri) return { unauffaellig: false, warum: 'Ohne Zeitbestätigung', wirkungMin: min };
     if (min > 180) return { unauffaellig: false, warum: 'Mit Zeitbestätigung, aber länger als 3 Stunden', wirkungMin: min };
     return { unauffaellig: true, warum: 'Zeitbestätigung liegt bei', wirkungMin: min };
@@ -41,6 +41,11 @@ export function stufeEin(antrag, { stempel = [], buchungen = [], ersterAufruf = 
     return auff(letzte ? `Letzte gemessene Buchung endet um ${wienUhr(letzte)}` : 'Keine gemessene Buchung an diesem Tag');
   }
   if (wirkungMin <= 0) return ok('Verlängert die Arbeitszeit nicht');
+  if (n.paar === 'block') {
+    const letzte = buchungen.filter((b) => b.laufende_id && b.source !== 'korrigiert' && b.ended_at).map((b) => b.ended_at).sort().pop();
+    if (ersterAufruf && letzte && diff(ersterAufruf, n.von) <= NAH_MIN && diff(n.bis, letzte) <= NAH_MIN) return ok(`Tool um ${wienUhr(ersterAufruf)} geöffnet, letzte gemessene Buchung bis ${wienUhr(letzte)}`);
+    return auff(`${ersterAufruf ? `Tool um ${wienUhr(ersterAufruf)} geöffnet` : 'Tool an diesem Tag nicht geöffnet'}, ${letzte ? `letzte gemessene Buchung bis ${wienUhr(letzte)}` : 'keine gemessene Buchung'}`);
+  }
   const art = antrag.vorher?.art || n.art;
   if (art === 'kommen' && ersterAufruf && n.zeit) {
     if (diff(ersterAufruf, n.zeit) <= NAH_MIN) return ok(`Tool um ${wienUhr(ersterAufruf)} geöffnet`);
@@ -103,6 +108,9 @@ export async function freigabenListe(db, wer, einst, jetzt = new Date()) {
 
   const krank = recht === 'voll'
     ? abwesend.filter((a) => a.art === 'krank' && a.status === 'gemeldet' && (a.bis || '9999-12-31') >= plusTage(heute, -7)).map(wie) : [];
+  // Eingetragene Arzttermine ab heute — zur Kenntnis, damit niemand gesucht wird
+  const termine = recht === 'voll'
+    ? abwesend.filter((a) => a.art === 'arzt' && a.status === 'gemeldet' && a.von >= heute).map(wie).sort((a, b) => a.von.localeCompare(b.von)) : [];
   const grenze = new Date(jetzt.getTime() - 14 * 86400000).toISOString();
   const zuletzt = [...antraege.map((a) => ({ ...a, _t: 'zeit' })), ...abwesend.map((a) => ({ ...a, _t: 'abwesenheit' }))]
     .filter((a) => ['genehmigt', 'abgelehnt'].includes(a.status) && a.entschieden_am >= grenze && a.art !== 'ende_angeben' && sicht(a))
@@ -115,6 +123,7 @@ export async function freigabenListe(db, wer, einst, jetzt = new Date()) {
     ansehen: zeiten.filter((a) => !a.unauffaellig),
     abwesenheiten: antraegeAbw,
     krank,
+    termine,
     zuletzt,
     vertretung: einst.vertretung?.email ? {
       email: einst.vertretung.email, name: name[einst.vertretung.email] || einst.vertretung.email,

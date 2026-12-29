@@ -125,7 +125,7 @@ export default function ZeitFreigaben() {
     <Zeile key={a.id} a={a} busy={busy} text={`${tagText(a.tag)} · ${antragText(a)}`} grund={a.art === 'arzt' ? null : a.grund}
       marken={<>
         <Marke ton={a.unauffaellig ? 'gut' : 'warnung'}>{a.warum}</Marke>
-        {a.wirkungMin !== null && a.art !== 'arzt' && a.art !== 'gehen_angeben' && <Marke>{saldo(a.wirkungMin)} h Arbeitszeit</Marke>}
+        {a.wirkungMin !== null && a.art !== 'arzt' && a.nachher?.paar !== 'arzt' && a.art !== 'gehen_angeben' && <Marke>{saldo(a.wirkungMin)} h Arbeitszeit</Marke>}
       </>}
       zusatz={a.nachweis_uri ? <Bestaetigung ziel="antrag" eintrag={a} nurAnsehen /> : null}
       onEntscheiden={(e, k) => zeiten([a.id], e, k)} />
@@ -163,8 +163,11 @@ export default function ZeitFreigaben() {
           ))}
         </Block>
       )}
-      {d.krank.length > 0 && (
-        <Block titel="Zur Kenntnis" zusatz="Krankmeldungen gelten sofort">
+      {(d.krank.length > 0 || d.termine.length > 0) && (
+        <Block titel="Zur Kenntnis" zusatz="Krankmeldungen und Arzttermine brauchen hier keine Entscheidung">
+          {d.termine.map((a) => (
+            <div key={a.id} className="px-4 py-2.5 text-sm"><b>{a.person_name}</b> · Arzttermin {zeitraumText(a)}</div>
+          ))}
           {d.krank.map((a) => (
             <div key={a.id} className="px-4 py-2.5 text-sm flex flex-wrap items-center gap-3"><span><b>{a.person_name}</b> · krank {zeitraumText(a)}</span>{a.nachweis_uri && <Bestaetigung ziel="abwesenheit" eintrag={a} nurAnsehen />}</div>
           ))}

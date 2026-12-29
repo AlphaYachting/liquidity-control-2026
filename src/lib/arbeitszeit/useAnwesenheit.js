@@ -203,6 +203,16 @@ export function useAnwesenheit(email) {
     return daten || {};
   }, [qc, mail, email]);
 
+  // Büro/Homeoffice umstellen — kein Stempel, keine Zeitänderung
+  const ortSetzen = useCallback(async (ort) => {
+    try {
+      const res = await base44.functions.invoke('stempeln', { ort_setzen: ort });
+      if (res?.data?.aktiv) qc.setQueryData(ANWESENHEIT_KEY(mail), res.data);
+      qc.invalidateQueries({ queryKey: ['anwesenheitWoche'], refetchType: 'active' });
+      return {};
+    } catch { return { fehler: 'netz' }; }
+  }, [qc, mail]);
+
   const erneut = useCallback(() => {
     if (!fehlgeschlagen) return null;
     return stempeln(fehlgeschlagen.art, { notiz: fehlgeschlagen.notiz, vorgangId: fehlgeschlagen.vorgang_id, ort: fehlgeschlagen.ort });
@@ -218,6 +228,7 @@ export function useAnwesenheit(email) {
     laeuft,
     fehlgeschlagen,
     stempeln,
+    ortSetzen,
     erneut,
     jetzt,
   };

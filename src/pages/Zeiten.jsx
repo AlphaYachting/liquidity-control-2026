@@ -229,7 +229,7 @@ export default function Zeiten() {
   const gesperrt = !!abschluss?.bestaetigt_am;
   const wocheBestaetigt = !!abschluesse.find((a) => a.tag === tage[0])?.woche_bestaetigt_am;
   const anwHeute = anwVon(tag);
-  const antragOffenFuer = new Set(eigeneAntraege.filter((a) => a.status === 'offen' && a.ziel_id).map((a) => a.ziel_id));
+  const antragOffenFuer = new Set(eigeneAntraege.filter((a) => a.status === 'offen' && a.ziel_id).flatMap((a) => [a.ziel_id, ...(a.nachher?.ids || [])]));
   // Tag abschließen erst nach Gehen. Ein automatisch beendetes Gehen ist geklärt, sobald der Antrag gestellt ist.
   const gehenAntragGestellt = eigeneAntraege.some((a) => a.tag === tag && a.art === 'gehen_angeben' && a.status === 'offen');
   const gehenHinweis = !anwHeute ? null

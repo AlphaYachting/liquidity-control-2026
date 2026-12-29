@@ -18,9 +18,12 @@ function anwesenheitsZeilen(stempel = []) {
   const gueltig = stempel.filter((s) => (s.status || 'gueltig') === 'gueltig').sort((a, b) => a.zeit.localeCompare(b.zeit));
   const zeilen = [];
   let offen = null; // begonnene Pause oder begonnener Arztbesuch
+  let block = null; // alle Stempel von Kommen bis Gehen — „Entfernen“ beim Kommen meint den ganzen Block
   for (const s of gueltig) {
-    if (s.art === 'kommen') zeilen.push({ typ: 'kommen', zeit: s.zeit, stempel: [s], homeoffice: s.ort === 'homeoffice' });
-    else if (s.art.endsWith('_start')) offen = s;
+    if (s.art === 'kommen') { block = []; zeilen.push({ typ: 'kommen', zeit: s.zeit, stempel: [s], block, homeoffice: s.ort === 'homeoffice' }); }
+    block?.push(s);
+    if (s.art === 'kommen') continue;
+    if (s.art.endsWith('_start')) offen = s;
     else if (s.art.endsWith('_ende')) { zeilen.push({ typ: PAAR[s.art], zeit: offen ? offen.zeit : s.zeit, bis: s.zeit, stempel: [offen, s].filter(Boolean) }); offen = null; }
     else if (s.art === 'gehen') {
       if (offen) { zeilen.push({ typ: PAAR[offen.art], zeit: offen.zeit, bis: s.zeit, stempel: [offen] }); offen = null; }
@@ -39,6 +42,10 @@ function AnwesenheitsZeile({ z, offenFuer, kannAntrag, onAntrag, arztStatus }) {
   const text = z.typ === 'kommen' ? (z.homeoffice ? 'Gekommen · Homeoffice' : 'Gekommen')
     : paar ? `${z.typ === 'arzt' ? 'Arztbesuch' : 'Pause'}${z.bis ? ` bis ${zeitVon(z.bis)} · ${dauerText((Date.parse(z.bis) - Date.parse(z.zeit)) / 60000)}` : ' läuft'}`
       : z.automatisch ? 'Gehen nicht gestempelt — automatisch beendet' : 'Gegangen';
+  const letzter = z.block?.[z.block.length - 1];
+  const loeschen = paar ? (z.stempel.length === 2 && { stempel: z.stempel, titel: z.typ === 'arzt' ? 'Arztbesuch entfernen' : 'Pause entfernen', text: `${z.typ === 'arzt' ? 'Arztbesuch' : 'Pause'} ${zeitVon(z.zeit)}–${zeitVon(z.bis)}` })
+    : z.typ === 'kommen' ? (letzter?.art === 'gehen' && { stempel: z.block, titel: 'Arbeitszeit von Kommen bis Gehen entfernen', text: `Arbeitszeit ${zeitVon(z.zeit)}–${zeitVon(letzter.zeit)} samt Pausen` })
+      : null;
   const quelleAntrag = z.stempel.some((s) => s.quelle === 'antrag');
   return (
     <div className="flex items-center gap-3 px-3 py-1.5" style={{ backgroundColor: 'hsl(var(--muted) / 0.45)' }}>
@@ -65,9 +72,9 @@ function AnwesenheitsZeile({ z, offenFuer, kannAntrag, onAntrag, arztStatus }) {
               <Pencil className="w-3.5 h-3.5" />{paar ? (s.art.endsWith('_start') ? 'Beginn' : 'Ende') : ''}
             </button>
           ))}
-          {!paar && (
-            <button type="button" onClick={() => onAntrag({ typ: 'stempel_loeschen', stempel: z.stempel[0] })}
-              aria-label="Entfernen (Antrag)" title="Entfernen (Antrag)" className="p-1.5 rounded hover:bg-muted">
+          {loeschen && (
+            <button type="button" onClick={() => onAntrag({ typ: 'stempel_loeschen', stempel: loeschen.stempel[0], ids: loeschen.stempel.map((s) => s.id), text: loeschen.text })}
+              aria-label={`${loeschen.titel} (Antrag)`} title={`${loeschen.titel} (Antrag)`} className="p-1.5 rounded hover:bg-muted">
               <Trash2 className="w-3.5 h-3.5" style={{ color: RITTLER.textSecondary }} />
             </button>
           )}
@@ -90,8 +97,8 @@ export default function Buchungsliste({
       <div className="p-8 text-center text-sm bg-white rounded border" style={{ borderColor: RITTLER.line, color: RITTLER.textSecondary }}>
         <p>Für diesen Tag ist nichts erfasst.</p>
         {kannStempelAntrag && anwesenheit && (
-          <button type="button" onClick={() => onStempelAntrag({ typ: 'stempel_fehlt' })} className="mt-2 text-xs underline">
-            Kommen oder Gehen vergessen? Antrag stellen
+          <button type="button" onClick={() => onStempelAntrag({ typ: 'stempel_fehlt', leer: !anw.length })} className="mt-2 text-xs underline">
+            Kommen, Pause, Arztbesuch oder Gehen vergessen? Nachtragen
           </button>
         )}
       </div>
@@ -141,9 +148,9 @@ export default function Buchungsliste({
       )))}
       {kannStempelAntrag && anwesenheit && (
         <div className="px-3 py-1.5 flex justify-end">
-          <button type="button" onClick={() => onStempelAntrag({ typ: 'stempel_fehlt' })}
+          <button type="button" onClick={() => onStempelAntrag({ typ: 'stempel_fehlt', leer: !anw.length })}
             className="text-xs flex items-center gap-1 underline" style={{ color: RITTLER.textSecondary }}>
-            <Plus className="w-3 h-3" /> Kommen oder Gehen vergessen? Antrag stellen
+            <Plus className="w-3 h-3" /> Kommen, Pause, Arztbesuch oder Gehen vergessen? Nachtragen
           </button>
         </div>
       )}

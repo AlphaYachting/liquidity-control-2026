@@ -121,6 +121,9 @@ export function standAus(email, tag, lage, jetztIso) {
   return {
     aktiv: true,
     krank: heuteWeg?.art === 'krank',
+    // Eingetragener Arzttermin heute, solange er noch nicht gestempelt ist
+    arztHeute: lage.stempel.some((s) => s.art === 'arzt_start' && (s.status || 'gueltig') === 'gueltig') ? null
+      : lage.abwesenheiten.find((a) => a.art === 'arzt' && a.status === 'gemeldet' && a.von === tag)?.ab_uhr || null,
     abwesenheit: heuteWeg?.art || null,
     jetzt: jetztIso,
     tag,
@@ -243,6 +246,14 @@ export async function stempelnAblauf(db, email, einst, { art, vorgang_id, erwart
 }
 
 // ---------------------------------------------------------------------------
+// Büro oder Homeoffice nachträglich umstellen — ändert keine Zeit, braucht daher keinen Antrag
+export async function ortSetzen(db, email, ort, jetzt = new Date()) {
+  const tag = wienTag(jetzt);
+  const kommen = spieleAb(await ladeStempel(db, email, tag)).wirksam.filter((s) => s.art === 'kommen').pop();
+  if (kommen) await db.Stempel.update(kommen.id, { ort: ort === 'homeoffice' ? 'homeoffice' : 'buero' });
+  return statusAbfrage(db, email, jetzt);
+}
+
 // Arztbesuch — ein Antrag je Tag, immer aus den Stempeln gerechnet (nie von Hand eingetippt).
 // nachher: { bloecke: [{von,bis}], vorab: {von,bis}|null, minuten }
 
@@ -271,7 +282,9 @@ export async function arztAntragAbgleichen(db, email, tag, stempel, { antrag, vo
     });
   }
   if (Number(da.nachher?.minuten) === minuten && JSON.stringify(da.nachher?.bloecke) === JSON.stringify(bloecke)) return da;
-  return db.Zeitantrag.update(da.id, { nachher, ...(neuOffen && da.status !== 'offen' ? { status: 'offen', entschieden_von: null, entschieden_am: null } : {}) });
+  if (!minuten) return db.Zeitantrag.update(da.id, { nachher, status: 'zurueckgezogen' }); // Arzt-Stempel entfernt
+  const wiederOffen = da.status !== 'offen' && (neuOffen || da.status === 'zurueckgezogen');
+  return db.Zeitantrag.update(da.id, { nachher, ...(wiederOffen ? { status: 'offen', entschieden_von: null, entschieden_am: null } : {}) });
 }
 
 // ---------------------------------------------------------------------------

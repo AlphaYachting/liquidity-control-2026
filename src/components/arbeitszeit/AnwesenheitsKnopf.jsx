@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { LogIn, LogOut, Coffee, Play, RotateCw, ChevronDown, Stethoscope, Home, Thermometer, CalendarDays } from 'lucide-react';
+import { LogIn, LogOut, Coffee, Play, RotateCw, ChevronDown, Stethoscope, Home, Thermometer, CalendarDays, Building2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import KrankDialog from './KrankDialog';
@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { RITTLER, STATUS_COLORS } from '@/components/sprint/sprintConfig';
 import { useAnwesenheit, uhrzeit, dauer } from '@/lib/arbeitszeit/useAnwesenheit';
 
-// Kommen · Pause · Gehen, dazu im Menü Arzt, Homeoffice und Krank — ganz rechts in der Kopfleiste, auf jeder Seite.
+// Kommen · Pause · Zum Arzt · Gehen, dazu das Menü „Abwesenheit“ (Homeoffice, Arzttermin, Krank, Urlaub) — ganz rechts in der Kopfleiste, auf jeder Seite.
 // EIN geschlossener Block (gleicher Rahmen wie Suche und Rückmeldung): links der Zustand mit
 // Uhrzeit, rechts davon nur die Schritte, die jetzt möglich sind — durch feine Linien getrennt.
 // Unsichtbar für alle, für die die neue Arbeitszeiterfassung (noch) nicht gilt.
@@ -45,7 +45,7 @@ const MELDUNG = {
 
 export default function AnwesenheitsKnopf() {
   const { user } = useAuth();
-  const { sichtbar, stand, laeuft, fehlgeschlagen, stempeln, erneut, jetzt } = useAnwesenheit(user?.email);
+  const { sichtbar, stand, laeuft, fehlgeschlagen, stempeln, ortSetzen, erneut, jetzt } = useAnwesenheit(user?.email);
   const { toast } = useToast();
   const navigate = useNavigate();
   const [gehenOffen, setGehenOffen] = useState(false);
@@ -107,6 +107,10 @@ export default function AnwesenheitsKnopf() {
           title={stand.timer ? `Pause — der Timer auf ${stand.timer.projekt_titel} stoppt mit` : 'Pause beginnen'}>
           Pause
         </Segment>
+        <Segment kurz gesperrt={gesperrt} onClick={() => ausfuehren('arzt_start')} icon={icon(Stethoscope)}
+          title={stand.timer ? `Zum Arzt — der Timer auf ${stand.timer.projekt_titel} stoppt mit` : 'Zum Arzt gehen; danach „Zurück“ drücken'}>
+          Zum Arzt
+        </Segment>
         <Segment kurz gesperrt={gesperrt} onClick={() => setGehenOffen(true)} icon={icon(LogOut)} title="Gehen">
           Gehen
         </Segment>
@@ -161,18 +165,27 @@ export default function AnwesenheitsKnopf() {
     );
   }
 
+  const umstellen = async (ort) => {
+    const r = await ortSetzen(ort);
+    toast({ description: r.fehler ? 'Keine Verbindung — bitte noch einmal versuchen.' : ort === 'homeoffice' ? 'Heute als Homeoffice vermerkt.' : 'Heute als Büro vermerkt.' });
+  };
+  const zuReiter = (art) => navigate(`/zeiten?ansicht=abwesenheit&art=${art}`);
   const menue = [
-    zustand === 'weg' && { text: 'Kommen im Homeoffice', Icon: Home, tun: () => ausfuehren('kommen', { ort: 'homeoffice' }) },
-    zustand === 'da' && { text: stand.timer ? 'Zum Arzt (Timer stoppt mit)' : 'Zum Arzt', Icon: Stethoscope, tun: () => ausfuehren('arzt_start') },
+    zustand === 'weg' ? { text: 'Kommen im Homeoffice', Icon: Home, tun: () => ausfuehren('kommen', { ort: 'homeoffice' }) }
+      : h.ort === 'homeoffice' ? { text: 'Heute doch im Büro', Icon: Building2, tun: () => umstellen('buero') }
+        : { text: 'Heute im Homeoffice', Icon: Home, tun: () => umstellen('homeoffice') },
+    { text: 'Arzttermin eintragen', Icon: Stethoscope, tun: () => zuReiter('arzt') },
     !stand.krank && { text: zustand === 'weg' ? 'Krank melden' : 'Krank nach Hause', Icon: Thermometer, tun: () => setKrankOffen(true) },
-    { text: 'Urlaub oder Termin eintragen', Icon: CalendarDays, tun: () => navigate('/zeiten?ansicht=abwesenheit') },
+    { text: 'Urlaub, Zeitausgleich, Freistellung', Icon: CalendarDays, tun: () => zuReiter('urlaub') },
   ].filter(Boolean);
 
   const hinweis = stand.zuKlaeren > 0
     ? { text: `${stand.zuKlaeren} zu klären`, title: 'Automatisch beendete Zeiten, zu denen noch eine Angabe fehlt' }
     : stand.gehenUnklar && zustand === 'weg'
-      ? { text: 'Gehen offen', title: 'Gehen wurde nicht gestempelt und automatisch beendet. Die Arbeitszeit dieses Blocks zählt erst, wenn das Gehen angegeben und genehmigt ist.' }
-      : null;
+      ? { text: 'Gehen offen', title: 'Gehen wurde nicht gestempelt und automatisch beendet. Die Arbeitszeit dieses Blocks zählt erst, wenn das Gehen angegeben und freigegeben ist.' }
+      : stand.arztHeute && ['weg', 'da'].includes(zustand)
+        ? { text: `Arzt ${stand.arztHeute}`, title: `Heute um ${stand.arztHeute} ist ein Arzttermin eingetragen` }
+        : null;
 
   return (
     <>
@@ -213,8 +226,9 @@ export default function AnwesenheitsKnopf() {
           ) : schritte}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" aria-label="Arzt, Homeoffice, Krank, Urlaub" title="Arzt, Homeoffice, Krank, Urlaub"
-                className="h-full px-2 flex items-center border-l hover:bg-muted transition-colors" style={{ borderColor: RITTLER.line }}>
+              <button type="button" aria-label="Abwesenheit: Homeoffice, Arzt, Krank, Urlaub" title="Homeoffice, Arzttermin, Krank, Urlaub"
+                className="h-full px-3 flex items-center gap-1 border-l hover:bg-muted transition-colors text-[13px] font-semibold" style={{ borderColor: RITTLER.line, color: RITTLER.black }}>
+                <span className={zustand === 'weg' ? '' : 'hidden xl:inline'}>Abwesenheit</span>
                 <ChevronDown className="w-4 h-4" style={{ color: RITTLER.textSecondary }} />
               </button>
             </DropdownMenuTrigger>

@@ -14,7 +14,7 @@ import { freigabenListe } from '../../shared/freigaben.js';
 export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
-    const [user, eingabe] = await Promise.all([base44.auth.me(), req.json().catch(() => ({}))]);
+    const [user, eingabe] = await Promise.all([base44.auth.me().catch(() => null), req.json().catch(() => ({}))]);
     if (!user?.email) return Response.json({ fehler: 'Nicht angemeldet' }, { status: 401 });
     const email = String(user.email).toLowerCase();
     const db = base44.asServiceRole.entities;

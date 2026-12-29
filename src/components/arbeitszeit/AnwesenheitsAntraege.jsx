@@ -17,6 +17,9 @@ export function antragText(a) {
   const n = a.nachher || {};
   const v = a.vorher || {};
   if (a.art === 'aendern') return `${artText(v.art)} ${wienUhr(v.zeit)} → ${wienUhr(n.zeit)}`;
+  const PAAR = { pause: 'Pause', arzt: 'Arztbesuch', block: 'Arbeitszeit' };
+  if (a.art === 'loeschen' && v.bis) return `${v.art === 'kommen' ? 'Arbeitszeit' : v.art === 'arzt_start' ? 'Arztbesuch' : 'Pause'} ${wienUhr(v.zeit)}–${wienUhr(v.bis)} entfernen`;
+  if (a.art === 'nachtragen' && n.paar) return `${PAAR[n.paar]} ${wienUhr(n.von)}–${wienUhr(n.bis)} (fehlte)`;
   if (a.art === 'loeschen') return `${artText(v.art)} ${wienUhr(v.zeit)} entfernen`;
   if (a.art === 'nachtragen') return `${artText(n.art)} ${wienUhr(n.zeit)} (fehlte)`;
   if (a.art === 'gehen_angeben') return `Gehen ${wienUhr(n.zeit)} (automatisch beendet ${wienUhr(v.automatisch_beendet_am)})`;
@@ -101,7 +104,7 @@ export default function AnwesenheitsAntraege({ antraege, onAusfuellen, onGeaende
                   style={a.status === 'genehmigt' ? { color: STATUS_COLORS.doneText, backgroundColor: STATUS_COLORS.doneSurface } : { color: STATUS_COLORS.attention, backgroundColor: STATUS_COLORS.attentionSurface }}>
                   {STATUS_TEXT[a.status] || a.status}
                 </span>
-                {a.art === 'arzt' && <Bestaetigung ziel="antrag" eintrag={a} text="Zeitbestätigung anhängen" onGeaendert={onGeaendert} nurAnsehen={a.status !== 'offen'} />}
+                {(a.art === 'arzt' || (a.nachher?.paar === 'arzt' && a.status === 'offen')) && <Bestaetigung ziel="antrag" eintrag={a} text="Zeitbestätigung anhängen" onGeaendert={onGeaendert} />}
                 {a.status === 'offen' && a.art !== 'arzt' && (
                   <button type="button" className="text-xs underline" style={{ color: RITTLER.textSecondary }} disabled={busy}
                     onClick={() => aufruf({ aktion: 'zurueckziehen', antrag_id: a.id })}>Zurückziehen</button>

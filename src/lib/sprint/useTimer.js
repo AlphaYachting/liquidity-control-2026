@@ -269,6 +269,12 @@ export function useTimer(email, { ticken = true, nurTicketId } = {}) {
 
   // Je Person läuft genau ein Timer — ein zweiter Start braucht die ausdrückliche Bestätigung.
   const start = useCallback(async (project, kuerzel, notiz = '', { force = false, ticketId, moduleTemplateId } = {}) => {
+    // Ab dem Stichtag der Arbeitszeiterfassung läuft Projektzeit nur, wenn man eingestempelt ist
+    const schalter = qc.getQueryData(['arbeitszeitSchalter']);
+    const anwesend = qc.getQueryData(['anwesenheit', String(email || '').toLowerCase()]);
+    if (schalter?.neuAb && todayIso() >= schalter.neuAb && anwesend?.stempelt && anwesend.zustand !== 'da') {
+      return { fehler: anwesend.zustand === 'weg' ? 'Bitte zuerst oben „Kommen“ stempeln.' : 'Bitte zuerst oben zurückstempeln.' };
+    }
     const bestehend = await laufendeVon(email);
     if (bestehend && !force) return { conflict: bestehend };
     // Kontingent im laufenden Monat schon voll verbraucht und gesperrt: kein Start (außer Admin)
@@ -305,7 +311,7 @@ export function useTimer(email, { ticken = true, nurTicketId } = {}) {
     cacheWrite(neu);
     await refresh();
     return { started: neu };
-  }, [email, refresh, stop]);
+  }, [email, refresh, stop, qc]);
 
   // Zehn Stunden sind die Grenze — das System bucht dann NICHT selbst, sondern legt
   // die Buchung zur Bestätigung vor. Vermutlich wurde vergessen zu stoppen.

@@ -198,8 +198,10 @@ export async function nachweisAnhaengen(db, email, { ziel, id, uri, name }) {
   if (!uri || typeof uri !== 'string' || uri.length > 1000) return fehler('Datei fehlt');
   const tabelle = ziel === 'antrag' ? db.Zeitantrag : db.Abwesenheit;
   const x = await tabelle.get(id).catch(() => null);
-  if (!x || x.person_email !== email || (ziel === 'antrag' && x.art !== 'arzt')) return fehler('Nicht gefunden');
-  await tabelle.update(id, { nachweis_uri: uri, nachweis_name: String(name || 'Bestätigung').slice(0, 120) });
+  if (!x || x.person_email !== email || (ziel === 'antrag' && x.art !== 'arzt' && x.nachher?.paar !== 'arzt')) return fehler('Nicht gefunden');
+  // Nachgereicht nach einer Ablehnung: der Arztbesuch wird noch einmal vorgelegt
+  const wieder = ziel === 'antrag' && x.art === 'arzt' && x.status === 'abgelehnt' ? { status: 'offen', entschieden_von: null, entschieden_am: null } : {};
+  await tabelle.update(id, { nachweis_uri: uri, nachweis_name: String(name || 'Bestätigung').slice(0, 120), ...wieder });
   return { ok: true };
 }
 
