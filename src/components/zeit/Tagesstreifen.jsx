@@ -20,6 +20,7 @@ export default function Tagesstreifen({ auswertung, kuerzelVon, istHeute, jetztM
   const bis = (iso) => (iso ? minuteVonIso(iso) : (istHeute ? jetztMinute : null));
   const baender = anwesenheit ? (anwesenheit.bloecke || []).map((b) => ({ von: minuteVonIso(b.von), bis: bis(b.bis) })).filter((b) => b.bis !== null && b.bis > b.von) : [];
   const pausenAnw = anwesenheit ? (anwesenheit.pausen || []).map((p) => ({ von: minuteVonIso(p.von), bis: bis(p.bis) })).filter((p) => p.bis !== null && p.bis > p.von) : [];
+  const arztAnw = anwesenheit ? (anwesenheit.arzt || []).map((p) => ({ von: minuteVonIso(p.von), bis: bis(p.offen ? null : p.bis) })).filter((p) => p.bis !== null && p.bis > p.von) : [];
 
   return (
     <div className="bg-white rounded border p-3" style={{ borderColor: RITTLER.line }}>
@@ -44,6 +45,10 @@ export default function Tagesstreifen({ auswertung, kuerzelVon, istHeute, jetztM
         {pausenAnw.map((p, i) => (
           <div key={`p${i}`} className="absolute top-0 bottom-0 rounded-[2px]" title={`Pause ${uhr(p.von)}–${uhr(p.bis)}`}
             style={{ left: pos(p.von), width: breite(p.von, p.bis), backgroundColor: STATUS_COLORS.attentionSurface, border: `1px dashed ${STATUS_COLORS.attention}` }} />
+        ))}
+        {arztAnw.map((p, i) => (
+          <div key={`z${i}`} className="absolute top-0 bottom-0 rounded-[2px] flex items-center justify-center" title={`Arztbesuch ${uhr(p.von)}–${uhr(p.bis)}`}
+            style={{ left: pos(p.von), width: breite(p.von, p.bis), backgroundColor: RITTLER.surface, border: `1px solid ${STATUS_COLORS.neutral}` }} />
         ))}
 
         {auswertung.loecher.map((l, i) => (

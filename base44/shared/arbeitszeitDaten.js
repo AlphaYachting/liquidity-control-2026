@@ -6,7 +6,7 @@
 // Lage laden → Stempel anlegen → nachlesen + Nachweis suchen → Nachweis schreiben.
 import {
   EINSTELLUNG_KEYS, leseEinstellungen, modusFuer, wienTag, zustandJetzt, werteTagAus, spieleAb, erlaubt,
-  darfGenehmigen, abwesenheitAm, bloeckeUndPausen, wienZeitpunkt, plusTage, freigabeRecht, INHABER_EMAIL,
+  darfGenehmigen, abwesenheitAm, bloeckeUndPausen, wienZeitpunkt, plusTage, freigabeRecht, darfEntscheiden, INHABER_EMAIL,
 } from './arbeitszeitKern.js';
 import { laufendeVon, laufendeEntfernen, timerVerbuchen } from './zeitBuchung.js';
 
@@ -69,7 +69,7 @@ export async function stempelZuVorgang(db, email, vorgangId) {
 // Alles für eine Person und einen Tag in einer parallelen Runde. `einst` kann vorgegeben werden
 // (Prüfskripte); sonst wird es in derselben Runde gelesen.
 export async function ladeLage(db, email, tag, { einst = null, vorgangId = null } = {}) {
-  const [settingRows, vorgang, stempel, laufende, buchungen, fokusAbwesend, entwuerfe, eigeneOffen, alleOffen, abwesenheiten, arztRows] = await Promise.all([
+  const [settingRows, vorgang, stempel, laufende, buchungen, fokusAbwesend, entwuerfe, eigeneOffen, alleOffen, abwesenheiten, arztRows, offenAbw] = await Promise.all([
     einst ? null : db.Setting.filter({ key: { $in: EINSTELLUNG_KEYS } }, 'key', 20).catch(() => []),
     stempelZuVorgang(db, email, vorgangId),
     ladeStempel(db, email, tag),
@@ -81,11 +81,12 @@ export async function ladeLage(db, email, tag, { einst = null, vorgangId = null 
     db.Zeitantrag.filter({ status: 'offen' }, 'created_date', 500).catch(() => []),
     ladeAbwesenheiten(db, email),
     ladeArztAntrag(db, email, tag),
+    db.Abwesenheit.filter({ status: 'offen' }, 'created_date', 200).catch(() => []),
   ]);
   return {
     abwesenheiten, arztAntrag: arztRows[0] || null, ...abwesenheitFuerSoll(abwesenheiten, tag, fokusAbwesend),
     einst: einst || leseEinstellungen(settingRows || []),
-    vorgang, stempel, laufende, buchungen, entwuerfe, eigeneOffen, alleOffen,
+    vorgang, stempel, laufende, buchungen, entwuerfe, eigeneOffen, alleOffen: [...alleOffen, ...offenAbw],
   };
 }
 
@@ -467,5 +468,11 @@ export async function statusAbfrage(db, email, jetzt = new Date()) {
       await nachweisSchreiben(db, email, tag, auswertung);
     }
   }
-  return standAus(email, tag, lage, jetztIso);
+  const stand = standAus(email, tag, lage, jetztIso);
+  // Aktive Vertretung: dieselbe Zahl wie der Inhaber, aber nur, was sie sehen darf
+  if (!stand.genehmiger && lage.einst.vertretung?.email === email) {
+    const recht = await freigabeRechtVon(db, email, lage.einst, tag);
+    if (recht) return { ...stand, genehmiger: true, antraegeOffen: lage.alleOffen.filter((a) => darfEntscheiden(recht, email, a)).length };
+  }
+  return stand;
 }

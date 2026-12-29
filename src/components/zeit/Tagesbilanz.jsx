@@ -29,7 +29,7 @@ export default function Tagesbilanz({ auswertung, anwesenheit = null, mitArbeits
       {mitArbeitszeit && (
         <Kachel titel="Arbeitszeit" wert={dauerText(anwesenheit?.arbeitszeitMin || 0)}
           zusatz={anwesenheit?.kommen
-            ? `${uhrVon(anwesenheit.kommen)}–${anwesenheit.zustand !== 'weg' ? 'jetzt' : uhrVon(anwesenheit.gehen)}${anwesenheit.pauseMin ? `, Pause ${dauerText(anwesenheit.pauseMin)}` : ''}`
+            ? `${uhrVon(anwesenheit.kommen)}–${anwesenheit.zustand !== 'weg' ? 'jetzt' : uhrVon(anwesenheit.gehen)}${anwesenheit.pauseMin ? `, Pause ${dauerText(anwesenheit.pauseMin)}` : ''}${anwesenheit.arztMin && !anwesenheit.arztGenehmigtMin ? `, Arzt ${dauerText(anwesenheit.arztMin)} noch nicht freigegeben` : ''}${anwesenheit.ort === 'homeoffice' ? ', Homeoffice' : ''}`
             : 'nicht gestempelt'} />
       )}
       <Kachel titel="Gebucht" wert={dauerText(a.gebuchtMinuten)}

@@ -10,7 +10,7 @@ import { wienUhr, wienIso } from '@/lib/arbeitszeit/wienZeit';
 // vorlage: { typ, tag, stempel?, entwurf? }
 //   typ: stempel_aendern | stempel_loeschen | stempel_fehlt | gehen_angeben | ende_angeben
 
-const ART_TEXT = { kommen: 'Kommen', pause_start: 'Pause Beginn', pause_ende: 'Pause Ende', gehen: 'Gehen' };
+const ART_TEXT = { kommen: 'Kommen', pause_start: 'Pause Beginn', pause_ende: 'Pause Ende', arzt_start: 'Zum Arzt', arzt_ende: 'Zurück vom Arzt', gehen: 'Gehen' };
 export const artText = (a) => ART_TEXT[a] || a;
 
 const TITEL = {
@@ -45,7 +45,7 @@ export default function StempelAntragDialog({ vorlage, onClose, onGestellt }) {
   const absenden = async () => {
     setFehler('');
     if (typ !== 'stempel_loeschen' && !uhr) { setFehler('Bitte die Uhrzeit angeben.'); return; }
-    if (grund.trim().length < 5) { setFehler('Bitte kurz begründen.'); return; }
+    if (typ !== 'ende_angeben' && grund.trim().length < 5) { setFehler('Bitte kurz begründen.'); return; }
     let eingabe;
     if (typ === 'stempel_aendern') eingabe = { ziel: 'stempel', art: 'aendern', ziel_id: vorlage.stempel.id, nachher: { zeit: wienIso(tag, uhr) } };
     else if (typ === 'stempel_loeschen') eingabe = { ziel: 'stempel', art: 'loeschen', ziel_id: vorlage.stempel.id };
@@ -97,18 +97,22 @@ export default function StempelAntragDialog({ vorlage, onClose, onGestellt }) {
               </div>
             )}
           </div>
-          <div>
-            <label className="text-[11px] font-bold uppercase tracking-wide" style={{ color: RITTLER.textSecondary }}>Grund</label>
-            <Input placeholder="z. B. Gehen vergessen zu drücken" value={grund} onChange={(ev) => setGrund(ev.target.value)} />
-          </div>
-          <p className="text-xs" style={{ color: RITTLER.textSecondary }}>Wird erst wirksam, wenn der Antrag genehmigt ist.</p>
+          {typ !== 'ende_angeben' && (
+            <div>
+              <label className="text-[11px] font-bold uppercase tracking-wide" style={{ color: RITTLER.textSecondary }}>Grund</label>
+              <Input placeholder="z. B. Gehen vergessen zu drücken" value={grund} onChange={(ev) => setGrund(ev.target.value)} />
+            </div>
+          )}
+          <p className="text-xs" style={{ color: RITTLER.textSecondary }}>
+            {typ === 'ende_angeben' ? 'Projektzeit braucht keine Freigabe — sie wird sofort gebucht.' : 'Wird erst wirksam, wenn der Antrag genehmigt ist.'}
+          </p>
           {fehler && <p className="text-xs font-semibold" style={{ color: STATUS_COLORS.critical }}>{fehler}</p>}
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" onClick={onClose} className="h-9 px-4 rounded border text-xs font-bold uppercase tracking-wide" style={{ borderColor: RITTLER.line, color: RITTLER.textSecondary }}>
               Abbrechen
             </button>
             <button type="button" disabled={sendet} onClick={absenden} className="h-9 px-4 rounded border text-xs font-bold uppercase tracking-wide disabled:opacity-50" style={{ borderColor: RITTLER.black, color: RITTLER.black }}>
-              {sendet ? 'Sendet…' : 'Antrag stellen'}
+              {sendet ? 'Sendet…' : typ === 'ende_angeben' ? 'Buchen' : 'Antrag stellen'}
             </button>
           </div>
         </div>

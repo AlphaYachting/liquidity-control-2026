@@ -9,7 +9,8 @@ import { istInhaber, NEU_KEY, ladeNeue, EIGENE_KEY, ladeEigene, hatNeuigkeit } f
 // Immer sichtbar neben der Kopfsuche. Für den Inhaber zeigt er die Zahl neuer Meldungen
 // (rot, sobald jemand wegen eines Fehlers nicht weiterkommt); für alle anderen einen Punkt,
 // wenn sich am Status einer eigenen Meldung etwas getan hat.
-export default function RueckmeldungKnopf() {
+// kompakt: nur das Symbol (neben dem Arbeitszeit-Block in der Kopfleiste)
+export default function RueckmeldungKnopf({ kompakt = false }) {
   const { user } = useAuth();
   const inhaber = istInhaber(user);
   const [offen, setOffen] = useState(false);
@@ -59,7 +60,7 @@ export default function RueckmeldungKnopf() {
         style={{ height: 38, borderRadius: 3, border: `1px solid ${RITTLER.line}`, color: RITTLER.black, backgroundColor: RITTLER.white }}
       >
         <MessageSquarePlus className="w-4 h-4" style={{ color: RITTLER.textSecondary }} />
-        <span className="hidden sm:inline">Rückmeldung</span>
+        <span className={kompakt ? 'sr-only' : 'hidden sm:inline'}>Rückmeldung</span>
         {inhaber && anzahl > 0 && (
           <span
             className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10.5px] font-bold flex items-center justify-center"

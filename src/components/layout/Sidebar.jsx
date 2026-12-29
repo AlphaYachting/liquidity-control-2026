@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { NAV_GRUPPEN } from '@/lib/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { istInhaber, NEU_KEY, ladeNeue } from '@/lib/rueckmeldung/rueckmeldung';
+import { useOffeneFreigaben } from '@/lib/arbeitszeit/useAnwesenheit';
 
 // Welche einklappbaren Gruppen die Person offen hat — bleibt im Browser gemerkt.
 const SPEICHER = 'nav-gruppen-offen';
@@ -45,6 +46,7 @@ export default function Sidebar() {
     queryKey: NEU_KEY, queryFn: ladeNeue, enabled: bereit && istInhaber(user),
     refetchInterval: 2 * 60 * 1000, staleTime: 60 * 1000,
   });
+  const offeneFreigaben = useOffeneFreigaben(user?.email);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [offen, setOffen] = useState(ladeOffen);
@@ -57,6 +59,7 @@ export default function Sidebar() {
     // Kanäle nach Empfängeradresse (support@, office@)
     support: { anzahl: posteingang.kanaele?.support?.anzahl || 0, ueberfaellig: posteingang.kanaele?.support?.ueberfaellig || 0 },
     office: { anzahl: posteingang.kanaele?.office?.anzahl || 0, ueberfaellig: posteingang.kanaele?.office?.ueberfaellig || 0 },
+    freigaben: { anzahl: offeneFreigaben, titel: 'Offene Anträge zu Arbeitszeit und Urlaub' },
     auftraege: { anzahl: unlinkedCount || 0 },
     mahnungen: { anzahl: pendingDunningCount || 0 },
     eskalationen: { alarm: escalationCount || 0 },
