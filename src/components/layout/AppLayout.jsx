@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Kopfleiste from './Kopfleiste';
@@ -7,6 +7,7 @@ import { ZeitKontextProvider } from '@/lib/sprint/ZeitKontext';
 import { ladeAlltagsseitenVor } from '@/lib/seitenVorladen';
 import { useErsterAufruf } from '@/lib/zeit/useErsterAufruf';
 import NeuigkeitenFenster from '@/components/neuigkeiten/NeuigkeitenFenster';
+import UebernahmeFenster from '@/components/arbeitszeit/UebernahmeFenster';
 
 // Schmaler Ladebalken statt Text — erscheint nur noch beim allerersten Laden,
 // danach bleibt beim Seitenwechsel die bisherige Seite stehen (Router-Übergang).
@@ -21,6 +22,8 @@ function Ladebalken() {
 export default function AppLayout() {
   useEffect(() => { ladeAlltagsseitenVor(); }, []);
   useErsterAufruf();
+  // Immer nur ein Fenster: die Datenbestätigung geht vor, die Neuigkeiten kommen danach
+  const [uebernahmeOffen, setUebernahmeOffen] = useState(false);
 
   return (
     <ZeitKontextProvider>
@@ -36,7 +39,8 @@ export default function AppLayout() {
           </div>
         </main>
         <TimerKnopf />
-        <NeuigkeitenFenster />
+        <UebernahmeFenster onOffen={setUebernahmeOffen} />
+        {!uebernahmeOffen && <NeuigkeitenFenster />}
       </div>
     </ZeitKontextProvider>
   );

@@ -49,7 +49,7 @@ export async function rufe(funktion, daten) {
 }
 
 export function allesNeuLaden() {
-  [ABWESENHEIT_KEY, ['anwesenheit'], ['anwesenheitWoche'], ['zeitFreigaben'], ['abwesenheiten'], ['vertretungen'], ['zeitEigeneFocusDays'], ['offeneTage'], ['zeitenSeite'], ['laufendeZeitbuchung']]
+  [ABWESENHEIT_KEY, ['anwesenheit'], ['anwesenheitWoche'], ['zeitFreigaben'], ['abwesenheiten'], ['vertretungen'], ['zeitEigeneFocusDays'], ['offeneTage'], ['zeitenSeite'], ['laufendeZeitbuchung'], ['mitarbeiterdaten']]
     .forEach((queryKey) => queryClientInstance.invalidateQueries({ queryKey }));
 }
 

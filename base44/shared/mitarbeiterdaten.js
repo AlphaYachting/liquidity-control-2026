@@ -85,7 +85,7 @@ export async function bestaetigen(db, email, e, jetzt = new Date()) {
   if (f) return f;
   const am = jetzt.toISOString();
   await db.Arbeitszeitkonto.update(konto.id, {
-    bestaetigung: 'bestaetigt', bestaetigt_am: am, erstmals_bestaetigt_am: konto.erstmals_bestaetigt_am || am,
+    bestaetigung: 'bestaetigt', bestaetigt_am: am, einspruch_text: '', antwort: '', erstmals_bestaetigt_am: konto.erstmals_bestaetigt_am || am,
     bestaetigt_werte: { fassung: konto.fassung || 1, ...werteVon(konto, wochenplanVon(email, konto.stand_ab, einst).plan) },
     verlauf: [...(konto.verlauf || []), zeile(jetzt, email, 'bestaetigt', { fassung: konto.fassung || 1, personio_geprueft: e.personio_geprueft === true })],
   });

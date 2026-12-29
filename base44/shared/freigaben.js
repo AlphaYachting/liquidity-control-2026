@@ -124,6 +124,8 @@ export async function freigabenListe(db, wer, einst, jetzt = new Date()) {
     abwesenheiten: antraegeAbw,
     krank,
     termine,
+    // Widersprüche zum Übernahmestand beantwortet nur der Inhaber
+    widersprueche: recht === 'voll' ? konten.filter((k) => k.bestaetigung === 'einspruch').map((k) => ({ ...wie({ person_email: k.person_email }), text: k.einspruch_text, am: k.einspruch_am })) : [],
     zuletzt,
     vertretung: einst.vertretung?.email ? {
       email: einst.vertretung.email, name: name[einst.vertretung.email] || einst.vertretung.email,

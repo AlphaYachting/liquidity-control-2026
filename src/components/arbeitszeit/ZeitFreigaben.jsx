@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
@@ -130,7 +131,7 @@ export default function ZeitFreigaben() {
       zusatz={a.nachweis_uri ? <Bestaetigung ziel="antrag" eintrag={a} nurAnsehen /> : null}
       onEntscheiden={(e, k) => zeiten([a.id], e, k)} />
   );
-  const leer = !d.unauffaellig.length && !d.ansehen.length && !d.abwesenheiten.length;
+  const leer = !d.unauffaellig.length && !d.ansehen.length && !d.abwesenheiten.length && !d.widersprueche?.length;
 
   return (
     <div className="space-y-4">
@@ -141,6 +142,16 @@ export default function ZeitFreigaben() {
       )}
       {d.recht === 'voll' && d.vertretung && <Vertretung v={d.vertretung} busy={busy} onSchalten={vertretungSchalten} />}
       {leer && <p className="bg-white rounded border border-border px-4 py-3 text-sm text-muted-foreground">Arbeitszeit und Urlaub: keine offenen Anträge.</p>}
+      {d.widersprueche?.length > 0 && (
+        <Block titel={`Mitarbeiterdaten (${d.widersprueche.length})`} zusatz="Die Person hat ihrem Stand widersprochen">
+          {d.widersprueche.map((a) => (
+            <div key={a.person_email} className="px-4 py-3 flex flex-wrap items-center gap-3">
+              <p className="flex-1 min-w-[240px] text-sm"><b>{a.person_name}</b> · „{a.text}“</p>
+              <Button asChild size="sm" variant="outline"><Link to={`/sprint/arbeitszeit?daten=${encodeURIComponent(a.person_email)}`}>Prüfen und antworten</Link></Button>
+            </div>
+          ))}
+        </Block>
+      )}
       {d.unauffaellig.length > 0 && (
         <Block titel={`Unauffällig (${d.unauffaellig.length})`} zusatz="Kleine Änderung oder im System belegt"
           rechts={<Button size="sm" disabled={busy} onClick={() => zeiten(d.unauffaellig.map((a) => a.id), 'genehmigt', '')}>Alle {d.unauffaellig.length} freigeben</Button>}>
