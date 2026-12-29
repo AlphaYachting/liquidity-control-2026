@@ -195,27 +195,27 @@ export default function Mitarbeiterdaten({ person }) {
     <tr key={p.email} className="group border-t border-border align-top cursor-pointer hover:bg-[#fafafa]" onClick={() => setOffen(p.email)}>
       <td className="px-3 py-3 text-sm">
         <p className="font-semibold whitespace-nowrap">{p.name}</p>
-        {p.konto?.position && <p className="text-xs text-muted-foreground max-w-[170px] truncate" title={p.konto.position}>{p.konto.position}</p>}
+        {p.konto?.position && <p className="text-xs text-muted-foreground max-w-[230px] truncate" title={p.konto.position}>{p.konto.position}</p>}
+        {!p.ehemalig && (
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+            {p.konto ? <StatusEtikett ton={STATUS[st(p)][0]}>{STATUS[st(p)][1]}</StatusEtikett> : <StatusEtikett ton="attention">Daten fehlen</StatusEtikett>}
+            {st(p) === 'angefordert' && <span className="text-xs text-muted-foreground">bis {tagText(p.konto.bestaetigen_bis)}</span>}
+            {st(p) === 'bestaetigt' && <span className="text-xs text-muted-foreground">{zeitpunkt(p.konto.bestaetigt_am)}</span>}
+          </p>
+        )}
         {st(p) === 'einspruch' && <p className="text-xs text-status-critical mt-1 max-w-[320px]">„{p.konto.einspruch_text}“</p>}
       </td>
       <td className="px-3 py-3 text-sm tabular-nums whitespace-nowrap">{datumText(p.konto?.eintritt)}</td>
       <td className="px-3 py-3 text-sm tabular-nums">{p.ehemalig ? '—' : planText(p.wochenplan).split(' · ').map((t, i) => <span key={t} className={i ? 'block text-xs text-muted-foreground' : 'block whitespace-nowrap'}>{t}</span>)}</td>
       <td className="px-3 py-3 text-sm tabular-nums whitespace-nowrap">{p.stand ? zahlText(p.stand.urlaub?.frei) : '—'}{p.stand?.urlaub?.wartezeitBis && <span className="block text-xs text-muted-foreground">ab {tagText(p.stand.urlaub.wartezeitBis)} {zahlText(p.stand.urlaub.voll)}</span>}</td>
       <td className="px-3 py-3 text-sm tabular-nums whitespace-nowrap">{p.konto ? saldo(p.konto.zeitkonto_start_min) : '—'}</td>
-      <td className="px-3 py-3">{p.ehemalig ? null : p.konto ? (
-        <>
-          <StatusEtikett ton={STATUS[st(p)][0]}>{STATUS[st(p)][1]}</StatusEtikett>
-          {st(p) === 'angefordert' && <p className="text-xs text-muted-foreground mt-1">bis {tagText(p.konto.bestaetigen_bis)}</p>}
-          {st(p) === 'bestaetigt' && <p className="text-xs text-muted-foreground mt-1">{zeitpunkt(p.konto.bestaetigt_am)}</p>}
-        </>
-      ) : <StatusEtikett ton="attention">Daten fehlen</StatusEtikett>}</td>
       <td className="px-3 py-3 text-right sticky right-0 bg-white group-hover:bg-[#fafafa]"><Button size="sm" variant="outline" aria-label={`${p.name} bearbeiten`} onClick={(e) => { e.stopPropagation(); setOffen(p.email); }}>{p.konto ? 'Bearbeiten' : 'Eintragen'}</Button></td>
     </tr>
   );
   const tabelle = (personen) => (
     <div className="overflow-x-auto">
       <table className="w-full">
-        <thead><tr className="text-left text-label uppercase text-muted-foreground">{['Person', 'Eintritt', 'Wochenstunden', 'Urlaub offen', 'Zeitkonto', 'Bestätigung', ''].map((t) => <th key={t} className="px-3 py-2 font-medium whitespace-nowrap">{t}</th>)}</tr></thead>
+        <thead><tr className="text-left text-label uppercase text-muted-foreground">{['Person', 'Eintritt', 'Wochenstunden', 'Urlaub offen', 'Zeitkonto', ''].map((t) => <th key={t} className="px-3 py-2 font-medium whitespace-nowrap">{t}</th>)}</tr></thead>
         <tbody>{personen.map(zeile)}</tbody>
       </table>
     </div>
