@@ -44,6 +44,66 @@
     },
     "position": {
       "type": "string"
+    },
+    "hinweis": {
+      "type": "string",
+      "description": "Erklaerung fuer die Person, z. B. warum ein Wert von der Anzeige in Personio abweicht"
+    },
+    "fassung": {
+      "type": "number",
+      "default": 1,
+      "description": "Zaehlt bei jeder Korrektur hoch; bestaetigt wird immer genau die angezeigte Fassung"
+    },
+    "bestaetigung": {
+      "type": "string",
+      "enum": [
+        "nicht_angefordert",
+        "angefordert",
+        "bestaetigt",
+        "einspruch"
+      ],
+      "default": "nicht_angefordert"
+    },
+    "angefordert_am": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "bestaetigen_bis": {
+      "type": "string",
+      "format": "date",
+      "description": "Bis zu diesem Tag laesst sich das Fenster auf spaeter verschieben"
+    },
+    "bestaetigt_am": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "erstmals_bestaetigt_am": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "bestaetigt_werte": {
+      "type": "object",
+      "description": "Abbild der bestaetigten Werte",
+      "additionalProperties": true
+    },
+    "einspruch_text": {
+      "type": "string"
+    },
+    "einspruch_am": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "antwort": {
+      "type": "string",
+      "description": "Antwort des Inhabers auf einen Widerspruch"
+    },
+    "verlauf": {
+      "type": "array",
+      "description": "Protokoll: wer hat wann was geaendert, bestaetigt oder beanstandet",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
     }
   },
   "required": [
