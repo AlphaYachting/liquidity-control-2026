@@ -28,6 +28,7 @@ async function aufbau() {
     [C]: [{ gueltig_ab: '2026-10-19', stempelt: true, soll_min: { mo: 510, di: 510, mi: 510, do: 510, fr: 270 } }, { gueltig_ab: '2027-01-01', stempelt: true, soll_min: voll }],
     [M]: [{ gueltig_ab: '2027-01-01', stempelt: true, soll_min: { ...voll, fr: 0 } }],
   } }) });
+  await db.Setting.create({ key: 'arbeitszeit_pilot', value: A });
   await db.Arbeitszeitkonto.create({ person_email: C, stand_ab: '2027-01-01', urlaub_rest: 21, urlaub_anspruch: 25, urlaubsjahr_beginn: '08-05', zeitkonto_start_min: 219, eintritt: '2026-08-05' });
   await db.Arbeitszeitkonto.create({ person_email: M, stand_ab: '2027-01-01', urlaub_rest: 6, urlaub_anspruch: 20, urlaubsjahr_beginn: '06-01', zeitkonto_start_min: 1066, eintritt: '2019-06-01' });
   await db.Arbeitszeitkonto.create({ person_email: W, stand_ab: '2027-01-01', urlaub_rest: 41, urlaub_anspruch: 25, urlaubsjahr_beginn: '10-05', zeitkonto_start_min: 0, eintritt: '2020-10-05' });

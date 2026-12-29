@@ -21,7 +21,8 @@ const status = (k) => k?.bestaetigung || 'nicht_angefordert';
 
 async function ladeEinst(db) {
   const rows = await db.Setting.filter({ key: { $in: ['arbeitszeit_modell', 'arbeitszeit_neu_ab', 'arbeitszeit_pilot'] } }, 'key', 10);
-  return { einst: leseEinstellungen(rows), modellRow: rows.find((r) => r.key === 'arbeitszeit_modell') || null };
+  // Ohne Pilotregel: Pilotpersonen stempeln nur zum Testen und haben hier kein eigenes Soll
+  return { einst: { ...leseEinstellungen(rows), pilot: [] }, modellRow: rows.find((r) => r.key === 'arbeitszeit_modell') || null };
 }
 const ladeKonto = async (db, email) => (await db.Arbeitszeitkonto.filter({ person_email: email }, '-stand_ab', 1))[0] || null;
 

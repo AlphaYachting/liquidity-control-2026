@@ -153,7 +153,7 @@ function Anfordern({ personen, heute, onFertig }) {
     if (r.fehler) toast.error(r.fehler); else { toast.success(`Bestätigung von ${r.anzahl} ${r.anzahl === 1 ? 'Person' : 'Personen'} angefordert.`); onFertig(); }
   };
   return (
-    <div className="px-4 py-3 border-b border-border space-y-2">
+    <div className="px-3 py-3 border-b border-border space-y-2">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Label htmlFor="md-frist">Bestätigen bis</Label>
         <Input id="md-frist" type="date" className="h-9 w-[160px]" min={heute} value={bis} onChange={(e) => setBis(e.target.value)} />
@@ -192,30 +192,30 @@ export default function Mitarbeiterdaten({ person }) {
   const auf = data.personen.find((p) => p.email === offen) || null;
   const fertig = async () => { setOffen(null); await qc.invalidateQueries({ queryKey: DATEN_KEY }); allesNeuLaden(); };
   const zeile = (p) => (
-    <tr key={p.email} className="border-t border-border align-top">
-      <td className="px-4 py-3 text-sm">
-        <p className="font-semibold">{p.name}</p>
-        {p.konto?.position && <p className="text-xs text-muted-foreground">{p.konto.position}</p>}
+    <tr key={p.email} className="group border-t border-border align-top cursor-pointer hover:bg-[#fafafa]" onClick={() => setOffen(p.email)}>
+      <td className="px-3 py-3 text-sm">
+        <p className="font-semibold whitespace-nowrap">{p.name}</p>
+        {p.konto?.position && <p className="text-xs text-muted-foreground max-w-[170px] truncate" title={p.konto.position}>{p.konto.position}</p>}
         {st(p) === 'einspruch' && <p className="text-xs text-status-critical mt-1 max-w-[320px]">„{p.konto.einspruch_text}“</p>}
       </td>
-      <td className="px-4 py-3 text-sm tabular-nums whitespace-nowrap">{datumText(p.konto?.eintritt)}</td>
-      <td className="px-4 py-3 text-sm tabular-nums">{p.ehemalig ? '—' : planText(p.wochenplan)}</td>
-      <td className="px-4 py-3 text-sm tabular-nums whitespace-nowrap">{p.stand ? zahlText(p.stand.urlaub?.frei) : '—'}{p.stand?.urlaub?.wartezeitBis && <span className="block text-xs text-muted-foreground">ab {tagText(p.stand.urlaub.wartezeitBis)} {zahlText(p.stand.urlaub.voll)}</span>}</td>
-      <td className="px-4 py-3 text-sm tabular-nums whitespace-nowrap">{p.konto ? saldo(p.konto.zeitkonto_start_min) : '—'}</td>
-      <td className="px-4 py-3">{p.ehemalig ? null : p.konto ? (
+      <td className="px-3 py-3 text-sm tabular-nums whitespace-nowrap">{datumText(p.konto?.eintritt)}</td>
+      <td className="px-3 py-3 text-sm tabular-nums">{p.ehemalig ? '—' : planText(p.wochenplan).split(' · ').map((t, i) => <span key={t} className={i ? 'block text-xs text-muted-foreground' : 'block whitespace-nowrap'}>{t}</span>)}</td>
+      <td className="px-3 py-3 text-sm tabular-nums whitespace-nowrap">{p.stand ? zahlText(p.stand.urlaub?.frei) : '—'}{p.stand?.urlaub?.wartezeitBis && <span className="block text-xs text-muted-foreground">ab {tagText(p.stand.urlaub.wartezeitBis)} {zahlText(p.stand.urlaub.voll)}</span>}</td>
+      <td className="px-3 py-3 text-sm tabular-nums whitespace-nowrap">{p.konto ? saldo(p.konto.zeitkonto_start_min) : '—'}</td>
+      <td className="px-3 py-3">{p.ehemalig ? null : p.konto ? (
         <>
           <StatusEtikett ton={STATUS[st(p)][0]}>{STATUS[st(p)][1]}</StatusEtikett>
           {st(p) === 'angefordert' && <p className="text-xs text-muted-foreground mt-1">bis {tagText(p.konto.bestaetigen_bis)}</p>}
           {st(p) === 'bestaetigt' && <p className="text-xs text-muted-foreground mt-1">{zeitpunkt(p.konto.bestaetigt_am)}</p>}
         </>
       ) : <StatusEtikett ton="attention">Daten fehlen</StatusEtikett>}</td>
-      <td className="px-4 py-3 text-right"><Button size="sm" variant="outline" aria-label={`${p.name} bearbeiten`} onClick={() => setOffen(p.email)}>{p.konto ? 'Bearbeiten' : 'Eintragen'}</Button></td>
+      <td className="px-3 py-3 text-right sticky right-0 bg-white group-hover:bg-[#fafafa]"><Button size="sm" variant="outline" aria-label={`${p.name} bearbeiten`} onClick={(e) => { e.stopPropagation(); setOffen(p.email); }}>{p.konto ? 'Bearbeiten' : 'Eintragen'}</Button></td>
     </tr>
   );
   const tabelle = (personen) => (
     <div className="overflow-x-auto">
       <table className="w-full">
-        <thead><tr className="text-left text-label uppercase text-muted-foreground">{['Person', 'Eintritt', 'Wochenstunden', 'Urlaub offen', 'Zeitkonto', 'Bestätigung', ''].map((t) => <th key={t} className="px-4 py-2 font-medium whitespace-nowrap">{t}</th>)}</tr></thead>
+        <thead><tr className="text-left text-label uppercase text-muted-foreground">{['Person', 'Eintritt', 'Wochenstunden', 'Urlaub offen', 'Zeitkonto', 'Bestätigung', ''].map((t) => <th key={t} className="px-3 py-2 font-medium whitespace-nowrap">{t}</th>)}</tr></thead>
         <tbody>{personen.map(zeile)}</tbody>
       </table>
     </div>
@@ -223,8 +223,9 @@ export default function Mitarbeiterdaten({ person }) {
   return (
     <div className="space-y-4">
       <section className="bg-white rounded border border-border">
-        <div className="px-4 py-3 border-b border-border">
+        <div className="px-3 py-3 border-b border-border">
           <h2 className="text-value">Stammdaten, Urlaub und Zeitkonto</h2>
+          <p className="text-meta text-muted-foreground">Zum Ändern eine Person anklicken.</p>
           <p className="text-meta text-muted-foreground">Startwerte aus Personio. {bestaetigt} von {aktive.length} bestätigt. Jede Änderung wird protokolliert. Nach der ersten Anforderung bestätigt die Person jede Änderung neu.</p>
         </div>
         <Anfordern personen={aktive.filter((p) => p.konto && st(p) === 'nicht_angefordert')} heute={data.heute} onFertig={fertig} />
@@ -232,7 +233,7 @@ export default function Mitarbeiterdaten({ person }) {
       </section>
       {ehemalige.length > 0 && (
         <details className="bg-white rounded border border-border">
-          <summary className="px-4 py-3 text-sm cursor-pointer">Ehemalige ({ehemalige.length})</summary>
+          <summary className="px-3 py-3 text-sm cursor-pointer">Ehemalige ({ehemalige.length})</summary>
           {tabelle(ehemalige)}
         </details>
       )}
