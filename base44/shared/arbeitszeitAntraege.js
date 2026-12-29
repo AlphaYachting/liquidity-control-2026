@@ -4,8 +4,8 @@
 // der erst nach Genehmigung wirkt. Dazu die Entwürfe der Automatik: Gehen angeben (automatisch beendet)
 // und Timer-Ende angeben (Timer bei vergessenem Gehen angehalten).
 // `db` = base44.asServiceRole.entities
-import { wienTag, spieleAb, bloeckeUndPausen, darfGenehmigen, modusFuer } from './arbeitszeitKern.js';
-import { ladeStempel, ladeBuchungen, nachweisNeu, ladeEinstellungen } from './arbeitszeitDaten.js';
+import { wienTag, spieleAb, bloeckeUndPausen, darfEntscheiden, modusFuer } from './arbeitszeitKern.js';
+import { ladeStempel, ladeBuchungen, nachweisNeu, ladeEinstellungen, freigabeRechtVon, arztAntragAbgleichen, STEMPEL_ARTEN } from './arbeitszeitDaten.js';
 import { timerVerbuchen, buchungsfelder, ueberKontingent } from './zeitBuchung.js';
 
 export const GRUND_MIN = 5;
@@ -37,7 +37,7 @@ export function pruefeStempelAntrag({ stempel, antrag, jetztIso }) {
     if (iso(n.zeit) > jetztIso) return 'Eine Zeit in der Zukunft ist nicht möglich';
     if (wienTag(n.zeit) !== antrag.tag) return 'Die Zeit muss am selben Tag liegen';
   }
-  if (antrag.art === 'nachtragen' && !['kommen', 'pause_start', 'pause_ende', 'gehen'].includes(n.art)) return 'Art des Stempels fehlt';
+  if (antrag.art === 'nachtragen' && !STEMPEL_ARTEN.includes(n.art)) return 'Art des Stempels fehlt';
   if (['aendern', 'loeschen'].includes(antrag.art)) {
     const s = stempel.find((x) => x.id === antrag.ziel_id);
     if (!s || (s.status || 'gueltig') !== 'gueltig') return 'Dieser Stempel gilt nicht mehr';
@@ -133,6 +133,15 @@ export async function antragStellen(db, email, eingabe, jetzt = new Date(), { st
   delete daten._autoGehenId;
   if (eingabe.antrag_id) {
     const { id, created_date, updated_date, created_by, created_by_id, is_sample, ...rest } = daten;
+    // Projektzeit braucht keine Freigabe (Alfons 29.12.2026): das Timer-Ende wird sofort gebucht.
+    if (antrag.art === 'ende_angeben') {
+      const gehenOffen = await db.Zeitantrag.filter({ person_email: email, tag: antrag.tag, art: 'gehen_angeben', status: 'offen' }, 'created_date', 1);
+      if (istZeit(gehenOffen[0]?.nachher?.zeit) && iso(antrag.nachher.bis) > iso(gehenOffen[0].nachher.zeit)) return fehler('Das Ende liegt nach dem Gehen, das du angegeben hast');
+      const fertig = await db.Zeitantrag.update(eingabe.antrag_id, rest);
+      const a = await anwenden(db, { ...fertig, id: eingabe.antrag_id }, email, jetztIso, stempelt);
+      if (a.fehler) { await db.Zeitantrag.update(eingabe.antrag_id, { status: 'entwurf' }); return a; }
+      return { gebucht: true, antrag: await db.Zeitantrag.update(eingabe.antrag_id, { status: 'genehmigt', entschieden_von: 'ohne Freigabe', entschieden_am: jetztIso, angewendet_ids: a.ids }) };
+    }
     return { antrag: await db.Zeitantrag.update(eingabe.antrag_id, rest) };
   }
   return { antrag: await db.Zeitantrag.create(daten) };
@@ -169,6 +178,9 @@ async function pruefen(db, email, antrag, jetztIso, stempelt) {
 export async function antragZurueckziehen(db, email, antragId) {
   const a = await db.Zeitantrag.get(antragId).catch(() => null);
   if (!a || a.person_email !== email) return fehler('Antrag nicht gefunden');
+  // Gehen angeben: zurück zum Klärfall statt ganz weg — sonst bliebe der Tag für immer ungeklärt
+  if (a.status === 'offen' && a.art === 'gehen_angeben') return { antrag: await db.Zeitantrag.update(antragId, { status: 'entwurf', nachher: {} }) };
+  if (a.art === 'arzt') return fehler('Der Arztbesuch ergibt sich aus deinen Stempeln — bitte dort ändern');
   if (a.status !== 'offen') return fehler('Nur offene Anträge lassen sich zurückziehen');
   return { antrag: await db.Zeitantrag.update(antragId, { status: 'zurueckgezogen' }) };
 }
@@ -189,6 +201,8 @@ async function protokoll(db, wer, aktion, entity, id, alt, neu, antragId) {
 
 async function anwenden(db, antrag, wer, jetztIso, stempelt) {
   const email = antrag.person_email;
+  // Arztbesuch: an den Stempeln ändert sich nichts, die Freigabe selbst lässt die Zeit zählen
+  if (antrag.art === 'arzt') return { ids: [] };
   const geprueft = { ...antrag }; // pruefen ergänzt _autoGehenId — nie am Original
   const pruef = await pruefen(db, email, geprueft, jetztIso, stempelt);
   if (pruef.fehler) return pruef;
@@ -249,7 +263,8 @@ async function anwenden(db, antrag, wer, jetztIso, stempelt) {
 // Stempel-Anträge zuerst, damit z. B. ein angegebenes Gehen gilt, bevor das Timer-Ende geprüft wird.
 export async function antraegeEntscheiden(db, wer, { ids = [], entscheidung, kommentar = '' }, jetzt = new Date()) {
   const einst = await ladeEinstellungen(db);
-  if (!darfGenehmigen(wer, einst)) return fehler('Keine Berechtigung');
+  const recht = await freigabeRechtVon(db, wer, einst, wienTag(jetzt));
+  if (!recht) return fehler('Keine Berechtigung');
   if (!['genehmigt', 'abgelehnt'].includes(entscheidung)) return fehler('Entscheidung fehlt');
   if (entscheidung === 'abgelehnt' && String(kommentar).trim().length < 3) return fehler('Bitte bei Ablehnung kurz begründen');
   const jetztIso = jetzt.toISOString();
@@ -258,16 +273,33 @@ export async function antraegeEntscheiden(db, wer, { ids = [], entscheidung, kom
   const ergebnis = [];
   const betroffen = new Set();
   for (const a of antraege) {
+    if (!darfEntscheiden(recht, wer, a)) { ergebnis.push({ id: a.id, fehler: 'Diesen Antrag entscheidet nur der Inhaber' }); continue; }
     if (a.status !== 'offen') { ergebnis.push({ id: a.id, status: a.status, unveraendert: true }); continue; }
     if (entscheidung === 'abgelehnt') {
+      // Abgelehntes Gehen: der Klärfall geht mit der Antwort zurück an die Person
+      if (a.art === 'gehen_angeben') {
+        await db.Zeitantrag.update(a.id, { status: 'entwurf', nachher: {}, entschieden_von: wer, entschieden_am: jetztIso, kommentar });
+        betroffen.add(`${a.person_email}|${a.tag}`);
+        ergebnis.push({ id: a.id, status: 'entwurf' });
+        continue;
+      }
       await db.Zeitantrag.update(a.id, { status: 'abgelehnt', entschieden_von: wer, entschieden_am: jetztIso, kommentar });
+      betroffen.add(`${a.person_email}|${a.tag}`);
       ergebnis.push({ id: a.id, status: 'abgelehnt' });
       continue;
     }
     const stempelt = modusFuer(a.person_email, a.tag, einst).stempelt;
+    // Doppelt gesendet oder zwei Entscheider zugleich: vor dem Anwenden noch einmal nachsehen
+    const frisch = await db.Zeitantrag.get(a.id).catch(() => null);
+    if (frisch?.status !== 'offen') { ergebnis.push({ id: a.id, status: frisch?.status, unveraendert: true }); continue; }
     const r = await anwenden(db, a, wer, jetztIso, stempelt);
     if (r.fehler) { ergebnis.push({ id: a.id, fehler: r.fehler }); continue; }
     await db.Zeitantrag.update(a.id, { status: 'genehmigt', entschieden_von: wer, entschieden_am: jetztIso, kommentar, angewendet_ids: r.ids });
+    // Geänderte Stempel können einen Arztbesuch am selben Tag verlängern oder verkürzen. Entscheidet die
+    // Vertretung, geht ein schon freigegebener Arztbesuch dann noch einmal an den Inhaber.
+    if (a.ziel === 'stempel' && a.art !== 'arzt') {
+      await arztAntragAbgleichen(db, a.person_email, a.tag, await ladeStempel(db, a.person_email, a.tag), { neuOffen: recht !== 'voll' }).catch(() => null);
+    }
     betroffen.add(`${a.person_email}|${a.tag}`);
     ergebnis.push({ id: a.id, status: 'genehmigt' });
   }

@@ -6,7 +6,7 @@
 // Lage laden → Stempel anlegen → nachlesen + Nachweis suchen → Nachweis schreiben.
 import {
   EINSTELLUNG_KEYS, leseEinstellungen, modusFuer, wienTag, zustandJetzt, werteTagAus, spieleAb, erlaubt,
-  darfGenehmigen, abwesenheitAm, bloeckeUndPausen, wienZeitpunkt, plusTage,
+  darfGenehmigen, abwesenheitAm, bloeckeUndPausen, wienZeitpunkt, plusTage, freigabeRecht, INHABER_EMAIL,
 } from './arbeitszeitKern.js';
 import { laufendeVon, laufendeEntfernen, timerVerbuchen } from './zeitBuchung.js';
 
@@ -20,9 +20,31 @@ export async function ladeEinstellungen(db) {
 export const ladeStempel = (db, email, tag) => db.Stempel.filter({ person_email: email, tag }, 'zeit', 500);
 export const ladeBuchungen = (db, email, tag) => db.TimeEntry.filter({ person_email: email, entry_date: tag }, 'started_at', 500);
 
+// Eine Abwesenheit aus der Planung (FocusDay) zählt für das Soll nur, wenn die Führung sie eingetragen hat.
+// Selbst eingetragene brauchen in der neuen Erfassung einen Antrag; vom Server angelegte gehören zu einem
+// Datensatz Abwesenheit, der ohnehin zuerst gilt.
+export function zaehltFuerSoll(f, email) {
+  const von = String(f.created_by || '').toLowerCase();
+  if (!von) return true;
+  if (von.startsWith('service')) return false;
+  return von !== email || email === INHABER_EMAIL;
+}
+export async function ladeFokusAbwesend(db, email, tag) {
+  const rows = await db.FocusDay.filter({ person_email: email, type: 'abwesend', day: { $lte: tag } }, '-day', 200).catch(() => []);
+  return rows;
+}
+const deckt = (f, tag) => f.day <= tag && (f.until || f.day) >= tag;
 export async function istAbwesend(db, email, tag) {
-  const rows = await db.FocusDay.filter({ person_email: email, type: 'abwesend', day: { $lte: tag } }, '-day', 30).catch(() => []);
-  return rows.some((f) => f.day <= tag && (f.until || f.day) >= tag);
+  return (await ladeFokusAbwesend(db, email, tag)).some((f) => deckt(f, tag) && zaehltFuerSoll(f, email));
+}
+// Ist der Inhaber heute nicht da (egal wie eingetragen)? Dann ist die Vertretung für Freigaben aktiv.
+export const inhaberAbwesend = async (db, tag) => (await ladeFokusAbwesend(db, INHABER_EMAIL, tag)).some((f) => deckt(f, tag));
+// Freigaberecht einer Person heute. Eine Vertretung hat es erst, wenn die neue Erfassung für sie gilt.
+export async function freigabeRechtVon(db, email, einst, tag) {
+  const direkt = freigabeRecht(email, einst);
+  if (direkt === 'voll') return direkt;
+  if (einst.vertretung?.email !== String(email).toLowerCase() || !modusFuer(email, tag, einst).neu) return null;
+  return direkt || freigabeRecht(email, einst, { inhaberAbwesend: await inhaberAbwesend(db, tag) });
 }
 
 export const ladeAbwesenheiten = (db, email) => db.Abwesenheit.filter({ person_email: email }, '-von', 500).catch(() => []);

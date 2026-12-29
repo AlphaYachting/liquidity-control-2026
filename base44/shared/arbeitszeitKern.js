@@ -143,11 +143,14 @@ export function freigabeRecht(email, einst, { inhaberAbwesend = false } = {}) {
   return null;
 }
 // Die Vertretung entscheidet nie über eigene Anträge und sieht weder Arztbesuche noch Krankmeldungen.
+// Auch eine Korrektur an einem Arzt-Stempel verrät den Arztbesuch und bleibt beim Inhaber.
 const NUR_INHABER = ['arzt', 'krank'];
+const betrifftArzt = (a) => [a.vorher?.art, a.nachher?.art].some((x) => String(x || '').startsWith('arzt'));
 export function darfEntscheiden(recht, wer, antrag) {
   if (recht === 'voll') return true;
   if (recht !== 'vertretung') return false;
-  return String(antrag.person_email || '').toLowerCase() !== String(wer || '').toLowerCase() && !NUR_INHABER.includes(antrag.art);
+  return String(antrag.person_email || '').toLowerCase() !== String(wer || '').toLowerCase()
+    && !NUR_INHABER.includes(antrag.art) && !betrifftArzt(antrag);
 }
 
 // Modus einer Person an einem Tag:
@@ -337,8 +340,10 @@ export function werteTagAus({ tag, stempel = [], buchungen = [], jetztIso, sollM
 
 export const ABWESENHEIT_ARTEN = ['urlaub', 'zeitausgleich', 'krank', 'freistellung', 'arzt'];
 const GILT = ['genehmigt', 'gemeldet'];
-export const abwesenheitAm = (liste = [], tag) => liste.find((a) => a.art !== 'arzt' && GILT.includes(a.status)
-  && a.von <= tag && (a.bis || '9999-12-31') >= tag) || null;
+export function abwesenheitAm(liste = [], tag) {
+  const treffer = liste.filter((a) => a.art !== 'arzt' && GILT.includes(a.status) && a.von <= tag && (a.bis || '9999-12-31') >= tag);
+  return treffer.find((a) => a.art === 'krank') || treffer[0] || null; // krank geht vor Urlaub
+}
 
 // Ist der Tag für diese Person ein Arbeitstag? Nach dem Arbeitszeitmodell, ohne Modell Montag bis Freitag.
 export function istArbeitstagVon(email, tag, einst) {
