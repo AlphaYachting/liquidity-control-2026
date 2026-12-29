@@ -20,6 +20,7 @@ export const NAV_GRUPPEN = [
       { path: '/sprint', label: 'Mein Tag', icon: Sun, regel: 'alle' },
       { path: '/zeiten', label: 'Meine Zeiten', icon: Timer, regel: 'alle' },
       { path: '/freigaben', label: 'Freigaben', icon: ClipboardCheck, regel: ['leitung', 'geld'], zaehler: 'freigaben' },
+      { path: '/mitarbeiterdaten', label: 'Mitarbeiterdaten', icon: Users, regel: 'admin', nurEmail: 'a.rittler@rittler.co' },
       { path: '/rueckmeldungen', label: 'Rückmeldungen', icon: MessageSquarePlus, regel: 'admin', nurEmail: 'a.rittler@rittler.co', zaehler: 'rueckmeldungen' },
       { path: '/neuigkeiten', label: 'Was ist neu', icon: Sparkles, regel: 'admin', nurEmail: 'a.rittler@rittler.co' },
     ],

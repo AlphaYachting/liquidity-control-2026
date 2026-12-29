@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Download } from 'lucide-react';
@@ -15,7 +14,6 @@ import AzPersonen from '@/components/arbeitszeit/AzPersonen';
 import AzVerteilung, { AzProjekte } from '@/components/arbeitszeit/AzVerteilung';
 import AzPersonTage from '@/components/arbeitszeit/AzPersonTage';
 import AzNichtVerrechenbar from '@/components/arbeitszeit/AzNichtVerrechenbar';
-import Mitarbeiterdaten from '@/components/arbeitszeit/Mitarbeiterdaten';
 
 const knopf = (aktiv) => `text-xs font-bold uppercase tracking-wide px-2.5 py-1 rounded border ${aktiv ? 'bg-foreground text-background border-foreground' : 'bg-white text-foreground border-border hover:bg-muted'}`;
 
@@ -40,9 +38,6 @@ export default function Arbeitszeitauswertung() {
   const [key, setKey] = useState('monat');
   const [personKey, setPersonKey] = useState(null);
   const [nvOffen, setNvOffen] = useState(false);
-  // ?daten=1 öffnet die Mitarbeiterdaten, ?daten=<E-Mail> gleich die Person (Link aus den Freigaben)
-  const [suche, setSuche] = useSearchParams();
-  const daten = suche.get('daten');
   const heute = isoVon(new Date());
   const zr = useMemo(() => berechneZeitraum(key, heute), [key, heute]);
 
@@ -80,17 +75,16 @@ export default function Arbeitszeitauswertung() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          {ZEITRAEUME.map((z) => <button key={z.key} type="button" className={knopf(!daten && key === z.key)} onClick={() => { setKey(z.key); if (daten) setSuche({}); }}>{z.label}</button>)}
+          {ZEITRAEUME.map((z) => <button key={z.key} type="button" className={knopf(key === z.key)} onClick={() => setKey(z.key)}>{z.label}</button>)}
           {ergebnis?.personen.length > 0 && (
             <button type="button" className={`${knopf(false)} inline-flex items-center gap-1`} onClick={() => csvExport(ergebnis.personen, zr)}>
               <Download className="w-3.5 h-3.5" /> CSV
             </button>
           )}
-          <button type="button" className={knopf(!!daten)} onClick={() => setSuche(daten ? {} : { daten: '1' })}>Mitarbeiterdaten</button>
         </div>
       </div>
 
-      {daten ? <Mitarbeiterdaten person={daten.includes('@') ? daten : null} /> : isError ? (
+      {isError ? (
         <div className="bg-white rounded border border-border p-6 text-center space-y-2">
           <p>Die Daten konnten nicht geladen werden.</p>
           <button type="button" className={knopf(false)} onClick={() => refetch()}>Erneut versuchen</button>

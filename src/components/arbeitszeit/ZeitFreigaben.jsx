@@ -147,7 +147,7 @@ export default function ZeitFreigaben() {
           {d.widersprueche.map((a) => (
             <div key={a.person_email} className="px-4 py-3 flex flex-wrap items-center gap-3">
               <p className="flex-1 min-w-[240px] text-sm"><b>{a.person_name}</b> · „{a.text}“</p>
-              <Button asChild size="sm" variant="outline"><Link to={`/sprint/arbeitszeit?daten=${encodeURIComponent(a.person_email)}`}>Prüfen und antworten</Link></Button>
+              <Button asChild size="sm" variant="outline"><Link to={`/mitarbeiterdaten?person=${encodeURIComponent(a.person_email)}`}>Prüfen und antworten</Link></Button>
             </div>
           ))}
         </Block>

@@ -73,6 +73,7 @@ const RestructuringSetup = lazy(() => import('@/pages/RestructuringSetup'));
 const SprintHeute = lazy(() => import('@/pages/sprint/SprintHeute'));
 const Uebernahme = lazy(() => import('@/pages/sprint/Uebernahme'));
 const Auslastungsforecast = lazy(() => import('@/pages/sprint/Auslastungsforecast'));
+const Mitarbeiterdaten = lazy(() => import('@/pages/Mitarbeiterdaten'));
 const Arbeitszeitauswertung = lazy(() => import('@/pages/sprint/Arbeitszeitauswertung'));
 const Rueckmeldungen = lazy(() => import('@/pages/Rueckmeldungen'));
 const Neuigkeiten = lazy(() => import('@/pages/Neuigkeiten'));
@@ -212,6 +213,7 @@ const AuthenticatedApp = () => {
         <Route path="/sprint/uebernahme" element={<Uebernahme />} />
         <Route path="/sprint/uebersicht" element={<SprintUebersicht />} />
         <Route path="/sprint/auslastung" element={<AdminRoute><Auslastungsforecast /></AdminRoute>} />
+        <Route path="/mitarbeiterdaten" element={<AdminRoute><Mitarbeiterdaten /></AdminRoute>} />
         <Route path="/sprint/arbeitszeit" element={<AdminRoute><Arbeitszeitauswertung /></AdminRoute>} />
         <Route path="/rueckmeldungen" element={<AdminRoute><Rueckmeldungen /></AdminRoute>} />
         <Route path="/neuigkeiten" element={<AdminRoute><Neuigkeiten /></AdminRoute>} />

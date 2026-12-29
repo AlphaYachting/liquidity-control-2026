@@ -224,7 +224,7 @@ export default function Mitarbeiterdaten({ person }) {
     <div className="space-y-4">
       <section className="bg-white rounded border border-border">
         <div className="px-4 py-3 border-b border-border">
-          <h2 className="text-value">Mitarbeiterdaten</h2>
+          <h2 className="text-value">Stammdaten, Urlaub und Zeitkonto</h2>
           <p className="text-meta text-muted-foreground">Startwerte aus Personio. {bestaetigt} von {aktive.length} bestätigt. Jede Änderung wird protokolliert. Nach der ersten Anforderung bestätigt die Person jede Änderung neu.</p>
         </div>
         <Anfordern personen={aktive.filter((p) => p.konto && st(p) === 'nicht_angefordert')} heute={data.heute} onFertig={fertig} />
