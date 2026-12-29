@@ -107,10 +107,9 @@ export default function Buchungsliste({
 
   // Eine Liste nach Uhrzeit: Buchungen und Anwesenheit gemischt. Buchungen ohne Zeitfenster ans Ende.
   const RANG = { kommen: 0, buchung: 1, pause: 2, arzt: 2, gehen: 3 };
-  const zeilen = [
-    ...originale.map((e) => ({ typ: 'buchung', zeit: e.started_at || null, e })),
-    ...anw,
-  ].sort((a, b) => {
+  // Ohne Anwesenheitserfassung bleibt die Reihenfolge genau so, wie sie übergeben wird.
+  const buchungen = originale.map((e) => ({ typ: 'buchung', zeit: e.started_at || null, e }));
+  const zeilen = !anwesenheit ? buchungen : [...buchungen, ...anw].sort((a, b) => {
     if (!a.zeit && !b.zeit) return 0;
     if (!a.zeit) return 1;
     if (!b.zeit) return -1;

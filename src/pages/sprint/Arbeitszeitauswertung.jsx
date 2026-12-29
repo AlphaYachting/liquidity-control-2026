@@ -14,6 +14,7 @@ import AzPersonen from '@/components/arbeitszeit/AzPersonen';
 import AzVerteilung, { AzProjekte } from '@/components/arbeitszeit/AzVerteilung';
 import AzPersonTage from '@/components/arbeitszeit/AzPersonTage';
 import AzNichtVerrechenbar from '@/components/arbeitszeit/AzNichtVerrechenbar';
+import Startwerte from '@/components/arbeitszeit/Startwerte';
 
 const knopf = (aktiv) => `text-xs font-bold uppercase tracking-wide px-2.5 py-1 rounded border ${aktiv ? 'bg-foreground text-background border-foreground' : 'bg-white text-foreground border-border hover:bg-muted'}`;
 
@@ -38,6 +39,7 @@ export default function Arbeitszeitauswertung() {
   const [key, setKey] = useState('monat');
   const [personKey, setPersonKey] = useState(null);
   const [nvOffen, setNvOffen] = useState(false);
+  const [startwerte, setStartwerte] = useState(false);
   const heute = isoVon(new Date());
   const zr = useMemo(() => berechneZeitraum(key, heute), [key, heute]);
 
@@ -81,8 +83,11 @@ export default function Arbeitszeitauswertung() {
               <Download className="w-3.5 h-3.5" /> CSV
             </button>
           )}
+          <button type="button" className={knopf(startwerte)} onClick={() => setStartwerte(!startwerte)}>Urlaub und Zeitkonto</button>
         </div>
       </div>
+
+      {startwerte && <Startwerte />}
 
       {isError ? (
         <div className="bg-white rounded border border-border p-6 text-center space-y-2">

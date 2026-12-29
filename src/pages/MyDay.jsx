@@ -4,6 +4,7 @@ import PageHeader from '@/components/shared/PageHeader';
 import WorkQueueCard from '@/components/myday/WorkQueueCard';
 import MyDayScopeBar from '@/components/myday/MyDayScopeBar';
 import { useMyDayQueues } from '@/hooks/useMyDayQueues';
+import ZeitFreigaben from '@/components/arbeitszeit/ZeitFreigaben';
 
 const eur = (n) => new Intl.NumberFormat('de-AT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n || 0);
 
@@ -30,6 +31,9 @@ export default function MyDay() {
         subtitle="Alles, was eine Entscheidung von dir braucht"
         icon={ClipboardCheck}
       />
+
+      {/* Arbeitszeit und Urlaub — nur sichtbar, wo die neue Erfassung gilt und die Person freigeben darf */}
+      <ZeitFreigaben />
 
       <MyDayScopeBar scope={q.scope} projectCount={q.myProjectCount} totalOpen={totalOpen} />
 
