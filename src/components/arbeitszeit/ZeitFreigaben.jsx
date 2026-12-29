@@ -154,7 +154,7 @@ export default function ZeitFreigaben() {
             <Zeile key={a.id} a={a} busy={busy} text={`${ART[a.art].text}${a.anlass ? ` (${a.anlass})` : ''} · ${zeitraumText(a)}`}
               marken={<>
                 <Marke>{a.tage} {a.tage === 1 ? 'Arbeitstag' : 'Arbeitstage'}</Marke>
-                {a.restDanach !== null && <Marke ton={a.restDanach < 0 ? 'warnung' : undefined}>danach {a.restDanach} Urlaubstage frei</Marke>}
+                {a.restDanach !== null && <Marke ton={a.restDanach < 0 ? 'warnung' : undefined}>danach {String(a.restDanach).replace('.', ',')} Urlaubstage frei</Marke>}
                 <Marke ton={a.vertretung_name ? undefined : 'warnung'}>{a.vertretung_name ? `Vertretung ${a.vertretung_name}` : 'ohne Vertretung'}</Marke>
                 {a.zugleich.length > 0 ? <Marke ton="warnung">Gleichzeitig weg: {a.zugleich.join(', ')}</Marke> : <Marke ton="gut">Sonst alle da</Marke>}
               </>}

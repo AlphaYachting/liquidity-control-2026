@@ -1,7 +1,7 @@
 // Freigaben zur Arbeitszeit: alles Offene sammeln und vorsortieren (rein lesend).
 // „Unauffällig“ heißt nur: Der Server hat einen Beleg oder die Änderung ist klein. Entschieden wird immer
 // von einem Menschen; die Sammelfreigabe ist dieselbe Entscheidung mit einem Klick.
-import { wienTag, wienUhr, plusTage, spieleAb, bloeckeUndPausen, minZwischen, darfEntscheiden, arbeitstageZwischen, urlaubsStand } from './arbeitszeitKern.js';
+import { wienTag, wienUhr, plusTage, spieleAb, bloeckeUndPausen, minZwischen, darfEntscheiden, arbeitstageZwischen, urlaubsStand, urlaubFreiFuer } from './arbeitszeitKern.js';
 import { ladeStempel, ladeBuchungen, freigabeRechtVon, inhaberAbwesend } from './arbeitszeitDaten.js';
 import { stempelNachAntrag } from './arbeitszeitAntraege.js';
 
@@ -100,7 +100,7 @@ export async function freigabenListe(db, wer, einst, jetzt = new Date()) {
     return {
       ...wie(a),
       tage: arbeitstageZwischen(email, a.von, a.bis, einst),
-      restDanach: u ? u.frei : null,
+      restDanach: u ? urlaubFreiFuer(u, a.von) : null,
       vertretung_name: a.vertretung_email ? name[mail(a.vertretung_email)] || a.vertretung_email : null,
       zugleich: [...new Set(gilt.filter((x) => x.person_email !== email && x.von <= a.bis && (x.bis || '9999-12-31') >= a.von).map((x) => name[mail(x.person_email)] || x.person_email))],
     };

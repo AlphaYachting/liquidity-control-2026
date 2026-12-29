@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/use-toast';
 import { RITTLER, STATUS_COLORS } from '@/components/sprint/sprintConfig';
-import { arbeitstageZwischen, modusFuer, tageListe, feiertag, istArbeitstagVon, plusTage, wochentagKey } from '../../../base44/shared/arbeitszeitKern.js';
+import { arbeitstageZwischen, urlaubFreiFuer, modusFuer, tageListe, feiertag, istArbeitstagVon, plusTage, wochentagKey } from '../../../base44/shared/arbeitszeitKern.js';
 import { ART, STATUS_TEXT, allesNeuLaden, rufe, tagText, useAbwesenheitStand, vorgangsnummer, zeitraumText } from '@/lib/arbeitszeit/abwesenheiten';
 import { dauer, saldo, monatName, monatPlus } from '@/lib/arbeitszeit/wienZeit';
 import Bestaetigung from './Bestaetigung';
@@ -31,6 +31,7 @@ const Etikett = ({ status }) => {
   return <span className="text-[10.5px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-[2px]" style={{ color: f[0], backgroundColor: f[1] }}>{STATUS_TEXT[status]}</span>;
 };
 
+const zahlText = (n) => String(n).replace('.', ',');
 const ANLAESSE = ['Pflegefreistellung', 'Behördenweg', 'Umzug', 'Hochzeit', 'Todesfall in der Familie', 'Anderer Grund'];
 
 function Eintragen({ stand, email, onKrank }) {
@@ -49,7 +50,7 @@ function Eintragen({ stand, email, onKrank }) {
   const tage = zeitraum ? arbeitstageZwischen(email, f.von, bis, stand.einst) : 0;
   const stunden = zeitraum && art === 'zeitausgleich'
     ? tageListe(f.von, bis).reduce((s, t) => s + (feiertag(t) ? 0 : modusFuer(email, t, stand.einst).sollMin || 0), 0) : 0;
-  const rest = stand.urlaub ? stand.urlaub.frei - tage : null;
+  const rest = stand.urlaub ? Math.round((urlaubFreiFuer(stand.urlaub, f.von || stand.heute) - tage) * 100) / 100 : null;
   const weg = zeitraum ? [...new Set(stand.kalender.filter((k) => k.person_email !== email && k.von <= bis && k.bis >= f.von).map((k) => k.name))] : [];
 
   const absenden = async () => {
@@ -102,7 +103,7 @@ function Eintragen({ stand, email, onKrank }) {
         )}
         <div className="text-sm space-y-1 rounded p-3 bg-muted/50">
           {art === 'urlaub' && (zeitraum
-            ? <p><b>{tage} {tage === 1 ? 'Urlaubstag' : 'Urlaubstage'}</b>{rest !== null && `, danach noch ${rest} frei`}. Freie Tage und Feiertage sind abgezogen.</p>
+            ? <p><b>{tage} {tage === 1 ? 'Urlaubstag' : 'Urlaubstage'}</b>{rest !== null && `, danach noch ${zahlText(rest)} frei`}. Freie Tage und Feiertage sind abgezogen.</p>
             : <p>Freie Tage und Feiertage werden automatisch abgezogen.</p>)}
           {art === 'zeitausgleich' && <p>{zeitraum ? <><b>{dauer(stunden)} h</b> vom Zeitkonto{stand.zeitkonto ? `, danach ${saldo(stand.zeitkonto.saldoMin - stunden)} h` : ''}.</> : 'Die Sollzeit dieser Tage geht vom Zeitkonto ab.'}</p>}
           {art === 'arzt' && <p>Am Tag selbst drückst du oben „Zum Arzt“ und danach „Zurück“. Liegt der Termin vor Arbeitsbeginn, reicht „Kommen“. Die Zeit zählt, sobald sie freigegeben ist. Einen vergessenen Arztbesuch trägst du in der Woche am jeweiligen Tag nach.</p>}
@@ -127,9 +128,10 @@ function MeinStand({ stand }) {
       <div className="p-4">
         {u ? (
           <>
-            <p className="text-kpi tabular-nums">{u.frei} Tage frei</p>
+            <p className="text-kpi tabular-nums">{zahlText(u.frei)} Tage frei</p>
+            {u.wartezeitBis && <p className="text-xs text-muted-foreground mt-1">In den ersten sechs Monaten wächst dein Urlaub Monat für Monat. Ab {tagText(u.wartezeitBis)} sind es {zahlText(u.freiVoll)} Tage.</p>}
             <div className="mt-2">
-              <Zeile text="Anspruch und Rest" wert={u.gesamt} />
+              <Zeile text="Anspruch und Rest" wert={zahlText(u.gesamt)} />
               <Zeile text="verbraucht" wert={u.genommen} />
               <Zeile text="freigegeben" wert={u.geplant} />
               <Zeile text="beantragt" wert={u.beantragt} />

@@ -77,7 +77,7 @@ export async function abwesenheitStand(db, email, einst, jetzt = new Date()) {
     heute,
     urlaub: urlaubsStand({ email, konto, abwesenheiten: eigene, heute, einst }),
     zeitkonto: zeitkontoStand({ email, konto, nachweise, abwesenheiten: eigene, heute, einst, fokusAbwesend: (t) => f.some((x) => x.day <= t && (x.until || x.day) >= t) }),
-    konto: konto ? { stand_ab: konto.stand_ab, urlaub_anspruch: konto.urlaub_anspruch ?? null, urlaubsjahr_beginn: konto.urlaubsjahr_beginn || '01-01' } : null,
+    konto: konto ? { stand_ab: konto.stand_ab, urlaub_anspruch: konto.urlaub_anspruch ?? null, urlaubsjahr_beginn: konto.urlaubsjahr_beginn || '01-01', eintritt: konto.eintritt || null } : null,
     eigene: eigene
       .filter((a) => a.status !== 'zurueckgezogen' && ende(a) >= plusTage(heute, -400))
       .map((a) => ({ ...a, tage: a.art === 'arzt' ? null : arbeitstageZwischen(email, a.von, a.bis || heute, einst) })),

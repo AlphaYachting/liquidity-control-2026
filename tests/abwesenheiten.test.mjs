@@ -1,6 +1,6 @@
 // Prüfskript: Arztbesuch, Homeoffice, Urlaub, Krank, Vertretung, Vorsortierung. node tests/abwesenheiten.test.mjs
 import assert from 'node:assert/strict';
-import { wienZeitpunkt, leseEinstellungen, urlaubsStand, zeitkontoStand } from '../base44/shared/arbeitszeitKern.js';
+import { wienZeitpunkt, leseEinstellungen, urlaubsStand, zeitkontoStand, urlaubFreiFuer, wartezeitEnde } from '../base44/shared/arbeitszeitKern.js';
 import { stempelnAblauf, statusAntwort, statusAbfrage, ortSetzen } from '../base44/shared/arbeitszeitDaten.js';
 import { antragStellen, antraegeEntscheiden } from '../base44/shared/arbeitszeitAntraege.js';
 import { beantragen, krankmelden, krankBis, arzttermin, zurueckziehen, abwesenheitEntscheiden, abwesenheitStand, nachweisAnhaengen } from '../base44/shared/abwesenheiten.js';
@@ -177,6 +177,29 @@ await fall('Urlaub: Antrag, Überschneidung, Vertretung entscheidet, FocusDay er
   assert.ok(!JSON.stringify(s.kalender).includes('urlaub'), 'Kalender ohne Grund');
   await zurueckziehen(db, C, u.abwesenheit.id, jetzt);
   assert.equal(db.FocusDay.rows.filter((f) => f.person_email === C).length, 0);
+});
+
+await fall('Wartezeit: anteiliger Urlaub bis sechs Monate nach dem Eintritt, danach voll', async () => {
+  const konto = { stand_ab: '2027-01-01', urlaub_rest: 21, urlaub_anspruch: 25, urlaubsjahr_beginn: '08-05', eintritt: '2026-08-05' };
+  const u = (heute, abwesenheiten = [], k = konto) => urlaubsStand({ email: C, konto: k, heute, einst, abwesenheiten });
+  assert.deepEqual([u('2027-01-04').frei, u('2027-01-04').wartezeitBis, u('2027-01-04').freiVoll], [4.33, '2027-02-05', 21]);
+  assert.equal(u('2027-01-05').frei, 6.42);
+  assert.deepEqual([u('2027-02-05').frei, u('2027-02-05').wartezeitBis], [21, null]);
+  assert.equal(u('2027-08-05').frei, 46);
+  const sommer = [{ art: 'urlaub', status: 'offen', von: '2027-07-05', bis: '2027-07-09' }];
+  assert.deepEqual([u('2027-01-04', sommer).frei, u('2027-01-04', sommer).freiVoll], [4.33, 16]);
+  assert.equal(urlaubFreiFuer(u('2027-01-04', sommer), '2027-07-05'), 16);
+  assert.equal(urlaubFreiFuer(u('2027-01-04', sommer), '2027-01-18'), 4.33);
+  assert.equal(u('2027-01-04', [], { ...konto, eintritt: '2020-10-20' }).frei, 21);
+  assert.equal(u('2027-01-04', [], { ...konto, eintritt: undefined }).frei, 21);
+  assert.equal(wartezeitEnde('2026-08-31'), '2027-02-28');
+});
+
+await fall('Zeitkonto: Tage vor dem Stichtag ziehen nichts ab', async () => {
+  const spaeter = leseEinstellungen(settings().map((s) => (s.key === 'arbeitszeit_neu_ab' ? { ...s, value: '2027-01-11' } : s)));
+  const konto = { stand_ab: '2027-01-01', zeitkonto_start_min: 100 };
+  assert.equal(zeitkontoStand({ email: C, konto, heute: '2027-01-11', einst: spaeter }).saldoMin, 100);
+  assert.equal(zeitkontoStand({ email: C, konto, heute: '2027-01-12', einst: spaeter }).saldoMin, 100 - 510);
 });
 
 await fall('Keine Freigaben für alle anderen', async () => {

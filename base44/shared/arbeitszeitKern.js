@@ -365,6 +365,24 @@ export const arbeitstageZwischen = (email, von, bis, einst) => (von && bis && bi
 
 // Urlaubskonto: Stand zum Stichtag + neuer Anspruch je begonnenem Urlaubsjahr − verbrauchte Tage.
 // konto: { stand_ab, urlaub_rest, urlaub_anspruch, urlaubsjahr_beginn 'MM-TT' }
+// Volle Monate zwischen zwei Tagen (5. August bis 4. Jänner = 4, ab 5. Jänner = 5)
+export function volleMonate(von, bis) {
+  const [a, b, c] = von.split('-').map(Number); const [x, y, z] = bis.split('-').map(Number);
+  return Math.max(0, (x - a) * 12 + (y - b) - (z < c ? 1 : 0));
+}
+// Tag, ab dem der volle Jahresurlaub zusteht: sechs Monate nach dem Eintritt
+export function wartezeitEnde(eintritt) {
+  if (!istDatum(eintritt)) return null;
+  const [j, m, t] = eintritt.split('-').map(Number);
+  const letzter = new Date(Date.UTC(j, m + 6, 0)).getUTCDate();
+  return new Date(Date.UTC(j, m - 1 + 6, Math.min(t, letzter))).toISOString().slice(0, 10);
+}
+const rund2 = (n) => Math.round(n * 100) / 100;
+// Freie Tage für einen Urlaub, der an `von` beginnt: nach der Wartezeit zählt der volle Anspruch
+export const urlaubFreiFuer = (u, von) => (u.wartezeitBis && von < u.wartezeitBis ? u.frei : u.freiVoll);
+
+// `urlaub_rest` ist immer der Rest vom VOLLEN Jahresanspruch. In den ersten sechs Monaten nach dem Eintritt
+// ist davon nur der Teil je vollem Monat frei; `frei` ist der heute nutzbare Stand, `freiVoll` der ohne Sperre.
 export function urlaubsStand({ email, konto, abwesenheiten = [], heute, einst }) {
   if (!konto?.stand_ab || konto.urlaub_rest === null || konto.urlaub_rest === undefined) return null;
   const beginn = /^\d{2}-\d{2}$/.test(String(konto.urlaubsjahr_beginn || '')) ? konto.urlaubsjahr_beginn : '01-01';
@@ -374,17 +392,24 @@ export function urlaubsStand({ email, konto, abwesenheiten = [], heute, einst })
     if (t > konto.stand_ab && t <= heute) jahre += 1;
   }
   const gesamt = Number(konto.urlaub_rest) + jahre * (Number(konto.urlaub_anspruch) || 0);
-  let genommen = 0, geplant = 0, beantragt = 0;
+  let genommen = 0, geplant = 0, beantragt = 0, inWartezeit = 0;
+  const ende = wartezeitEnde(konto.eintritt);
+  const wartezeitBis = ende && heute < ende ? ende : null;
   for (const a of abwesenheiten) {
     if (a.art !== 'urlaub' || !['genehmigt', 'offen'].includes(a.status)) continue;
     for (const t of tageListe(a.von < konto.stand_ab ? konto.stand_ab : a.von, a.bis || a.von)) {
       if (!istArbeitstagVon(email, t, einst)) continue;
+      if (wartezeitBis && t < wartezeitBis) inWartezeit += 1;
       if (a.status === 'offen') beantragt += 1;
       else if (t < heute) genommen += 1;
       else geplant += 1;
     }
   }
-  return { gesamt, genommen, geplant, beantragt, frei: gesamt - genommen - geplant - beantragt };
+  const freiVoll = rund2(gesamt - genommen - geplant - beantragt);
+  const anspruch = Number(konto.urlaub_anspruch) || 0;
+  const gesperrt = wartezeitBis ? rund2(anspruch - (anspruch / 12) * volleMonate(konto.eintritt, heute)) : 0;
+  const frei = wartezeitBis ? Math.min(freiVoll, rund2(gesamt - gesperrt - inWartezeit)) : freiVoll;
+  return { gesamt, genommen, geplant, beantragt, frei, freiVoll, gesperrt, wartezeitBis };
 }
 
 // Zeitkonto: Startwert + Tagessalden ab Stichtag bis gestern. Tage mit ungeklärtem Gehen zählen nicht.
@@ -396,7 +421,7 @@ export function zeitkontoStand({ email, konto, nachweise = [], abwesenheiten = [
   const je = new Map(nachweise.map((x) => [x.tag, x]));
   for (const t of tageListe(konto.stand_ab, plusTage(heute, -1))) {
     const modus = modusFuer(email, t, einst);
-    if (!modus.stempelt) continue;
+    if (!modus.neu || !modus.stempelt) continue; // vor dem Stichtag wird nicht gestempelt, also auch nichts abgezogen
     const x = je.get(t);
     if (x && ['laeuft', 'gehen_unklar'].includes(x.status)) { ungeklaert += 1; continue; }
     const ab = abwesenheitAm(abwesenheiten, t);

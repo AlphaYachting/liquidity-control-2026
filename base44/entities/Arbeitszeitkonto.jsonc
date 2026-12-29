@@ -14,7 +14,7 @@
     },
     "urlaub_rest": {
       "type": "number",
-      "description": "offene Urlaubstage am Stichtag inkl. laufendem Anspruch"
+      "description": "offene Urlaubstage am Stichtag, gerechnet mit dem vollen Jahresanspruch"
     },
     "urlaub_anspruch": {
       "type": "number",
@@ -28,6 +28,22 @@
       "type": "number",
       "default": 0,
       "description": "Plus- oder Minusminuten am Stichtag"
+    },
+    "eintritt": {
+      "type": "string",
+      "format": "date",
+      "description": "Eintrittsdatum; steuert den anteiligen Urlaub in den ersten sechs Monaten"
+    },
+    "probezeit_bis": {
+      "type": "string",
+      "format": "date"
+    },
+    "beschaeftigungsart": {
+      "type": "string",
+      "description": "z. B. Festanstellung"
+    },
+    "position": {
+      "type": "string"
     }
   },
   "required": [
