@@ -69,7 +69,7 @@ export async function stempelZuVorgang(db, email, vorgangId) {
 // Alles für eine Person und einen Tag in einer parallelen Runde. `einst` kann vorgegeben werden
 // (Prüfskripte); sonst wird es in derselben Runde gelesen.
 export async function ladeLage(db, email, tag, { einst = null, vorgangId = null } = {}) {
-  const [settingRows, vorgang, stempel, laufende, buchungen, fokusAbwesend, entwuerfe, eigeneOffen, alleOffen, abwesenheiten, arztRows, offenAbw] = await Promise.all([
+  const [settingRows, vorgang, stempel, laufende, buchungen, fokusAbwesend, entwuerfe, eigeneOffen, alleOffen, abwesenheiten, arztRows, offenAbw, widerspruch] = await Promise.all([
     einst ? null : db.Setting.filter({ key: { $in: EINSTELLUNG_KEYS } }, 'key', 20).catch(() => []),
     stempelZuVorgang(db, email, vorgangId),
     ladeStempel(db, email, tag),
@@ -82,11 +82,13 @@ export async function ladeLage(db, email, tag, { einst = null, vorgangId = null 
     ladeAbwesenheiten(db, email),
     ladeArztAntrag(db, email, tag),
     db.Abwesenheit.filter({ status: 'offen' }, 'created_date', 200).catch(() => []),
+    // Widersprüche zu den Mitarbeiterdaten zählen nur beim Inhaber mit
+    email === INHABER_EMAIL ? db.Arbeitszeitkonto.filter({ bestaetigung: 'einspruch' }, 'person_email', 50).catch(() => []) : [],
   ]);
   return {
     abwesenheiten, arztAntrag: arztRows[0] || null, ...abwesenheitFuerSoll(abwesenheiten, tag, fokusAbwesend),
     einst: einst || leseEinstellungen(settingRows || []),
-    vorgang, stempel, laufende, buchungen, entwuerfe, eigeneOffen, alleOffen: [...alleOffen, ...offenAbw],
+    vorgang, stempel, laufende, buchungen, entwuerfe, eigeneOffen, alleOffen: [...alleOffen, ...offenAbw, ...widerspruch.map((k) => ({ art: 'widerspruch', person_email: k.person_email }))],
   };
 }
 
