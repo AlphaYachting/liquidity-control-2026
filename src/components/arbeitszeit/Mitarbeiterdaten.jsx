@@ -12,7 +12,7 @@ import StatusEtikett from '@/components/shared/StatusEtikett';
 import { allesNeuLaden, rufe, tagText } from '@/lib/arbeitszeit/abwesenheiten';
 import { DATEN_KEY, FELD_TEXT, TAGE, datumText, feldWert, minutenAus, mmttAus, mmttText, planText, zahlAus, zahlText } from '@/lib/arbeitszeit/mitarbeiterdaten';
 import { WOCHENTAG, dauer, saldo, wienTag } from '@/lib/arbeitszeit/wienZeit';
-import { plusTage } from '../../../base44/shared/arbeitszeitKern.js';
+import { plusTage } from '@/lib/arbeitszeit/arbeitszeitKern.js';
 import { UebernahmeInhalt, UebernahmeRahmen } from './UebernahmeFenster';
 
 // Mitarbeiterdaten — nur für den Inhaber: Stammdaten, Urlaubsstand, Zeitkonto und Wochenstunden je Person

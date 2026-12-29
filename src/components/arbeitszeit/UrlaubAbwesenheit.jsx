@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/use-toast';
 import { RITTLER, STATUS_COLORS } from '@/components/sprint/sprintConfig';
-import { arbeitstageZwischen, urlaubFreiFuer, modusFuer, tageListe, feiertag, istArbeitstagVon, plusTage, wochentagKey } from '../../../base44/shared/arbeitszeitKern.js';
+import { arbeitstageZwischen, urlaubFreiFuer, modusFuer, tageListe, feiertag, istArbeitstagVon, plusTage, wochentagKey } from '@/lib/arbeitszeit/arbeitszeitKern.js';
 import { ART, STATUS_TEXT, allesNeuLaden, rufe, tagText, useAbwesenheitStand, vorgangsnummer, zeitraumText } from '@/lib/arbeitszeit/abwesenheiten';
 import { dauer, saldo, monatName, monatPlus } from '@/lib/arbeitszeit/wienZeit';
 import Bestaetigung from './Bestaetigung';

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { werteTagAus } from '../../../base44/shared/arbeitszeitKern.js';
+import { werteTagAus } from './arbeitszeitKern.js';
 
 // Anwesenheit (Kommen, Pause, Gehen) einer Woche für „Meine Zeiten“ — nur im neuen Modus geladen.
 // Die Stempel liest jede Person selbst (RLS: nur eigene); die Anträge kommen über die Funktion

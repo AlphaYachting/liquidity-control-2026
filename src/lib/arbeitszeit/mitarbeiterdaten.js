@@ -1,8 +1,13 @@
-import { TAGE, FELD_TEXT } from '../../../base44/shared/mitarbeiterdaten.js';
 import { WOCHENTAG, dauer, saldo } from './wienZeit.js';
 
 // Mitarbeiterdaten und Übernahmestand: Anzeigeformate und Eingaben. Gerechnet und geprüft wird am Server.
-export { TAGE, FELD_TEXT };
+// TAGE und FELD_TEXT stehen gleich in base44/shared/mitarbeiterdaten.js (geprüft in tests/kernKopie.test.mjs)
+export const TAGE = ['mo', 'di', 'mi', 'do', 'fr'];
+export const FELD_TEXT = {
+  eintritt: 'Eintritt', probezeit_bis: 'Probezeit bis', position: 'Position', beschaeftigungsart: 'Beschäftigung',
+  stand_ab: 'Stand ab', urlaub_rest: 'Urlaub offen', urlaub_anspruch: 'Urlaub je Jahr', urlaubsjahr_beginn: 'Urlaubsjahr ab',
+  zeitkonto_start_min: 'Zeitkonto', wochenplan: 'Wochenstunden',
+};
 export const DATEN_KEY = ['mitarbeiterdaten'];
 export const PERSONIO = 'https://rittler.app.personio.com';
 
