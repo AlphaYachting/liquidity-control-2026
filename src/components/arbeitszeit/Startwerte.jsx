@@ -39,7 +39,7 @@ function Person({ m, konto, einst, onGespeichert }) {
   useEffect(() => {
     if (konto) {
       setF({
-        stand_ab: konto.stand_ab, urlaub_rest: String(konto.urlaub_rest ?? ''), urlaub_anspruch: String(konto.urlaub_anspruch ?? ''),
+        stand_ab: konto.stand_ab, urlaub_rest: String(konto.urlaub_rest ?? '').replace('.', ','), urlaub_anspruch: String(konto.urlaub_anspruch ?? ''),
         beginn: (konto.urlaubsjahr_beginn || '01-01').split('-').reverse().map((x) => `${x}.`).join(''), zeit: text(konto.zeitkonto_start_min), eintritt: konto.eintritt || '',
       });
     }
