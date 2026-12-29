@@ -43,7 +43,9 @@ const verschmelze = (intervalle) => {
 // tagesbeginnMinute: erster Aufruf des Tools an diesem Tag — ohne Wert gilt wie bisher 09:00.
 // abgeschlossen: Der Tag ist bestätigt — dann endet er an der letzten Buchung (wer früher geht,
 // hat keine Lücke bis 17:00; Entscheidung Alfons 06.10.2026). Ohne Buchung gilt wie bisher 17:00.
-export function werteTagAus({ tag, eintraege = [], istHeute = false, jetztMinute = 0, tagesbeginnMinute = null, abgeschlossen = false }) {
+// Nur mit Arbeitszeiterfassung: frei = gestempelte Pausen, Arztbesuche und Abwesenheiten zwischen zwei
+// Blöcken (Minuten von/bis) — sie sind keine Lücke; tagesendeMinute = Gehen, danach zählt nichts mehr.
+export function werteTagAus({ tag, eintraege = [], istHeute = false, jetztMinute = 0, tagesbeginnMinute = null, abgeschlossen = false, frei = [], tagesendeMinute = null }) {
   const start = Number.isFinite(tagesbeginnMinute) ? tagesbeginnMinute : TAGESBEGINN;
   const mitZeit = eintraege
     .filter((e) => e.started_at && e.ended_at && (e.duration_minutes || 0) > 0)
@@ -60,10 +62,12 @@ export function werteTagAus({ tag, eintraege = [], istHeute = false, jetztMinute
     return { ...b, spur, ueberschneidet };
   });
 
-  const belegt = verschmelze(blocks.map((b) => ({ von: b.von, bis: b.bis })));
+  const belegt = verschmelze([...blocks, ...frei].map((b) => ({ von: b.von, bis: b.bis })));
 
   const letztesEnde = blocks.length ? Math.max(...blocks.map((b) => b.bis)) : 0;
-  const grenze = abgeschlossen && blocks.length
+  const grenze = Number.isFinite(tagesendeMinute)
+    ? Math.min(STRIP_BIS, Math.max(letztesEnde, tagesendeMinute))
+    : abgeschlossen && blocks.length
     ? Math.min(STRIP_BIS, letztesEnde)
     : istHeute
       ? Math.min(STRIP_BIS, Math.max(jetztMinute, start))
@@ -73,6 +77,7 @@ export function werteTagAus({ tag, eintraege = [], istHeute = false, jetztMinute
   const loecher = [];
   let cursor = beginn;
   for (const b of belegt) {
+    if (b.von >= grenze) break;
     if (b.von > cursor) loecher.push({ von: cursor, bis: Math.min(b.von, grenze) });
     cursor = Math.max(cursor, b.bis);
   }

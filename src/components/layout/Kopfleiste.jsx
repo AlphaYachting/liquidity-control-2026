@@ -20,14 +20,14 @@ export default function Kopfleiste() {
     >
       <div className="max-w-[1600px] mx-auto px-4 md:px-6 lg:px-8 py-2 flex justify-center pl-14 md:pl-6">
         {/* Rückmeldung immer sichtbar direkt rechts neben der Suche */}
-        <div className={`w-full ${neu ? 'max-w-[1160px] flex-wrap sm:flex-nowrap' : 'max-w-[860px]'} flex items-center justify-center gap-2`}>
+        <div className={`w-full ${neu ? 'max-w-[1160px] flex-wrap xl:flex-nowrap' : 'max-w-[860px]'} flex items-center justify-center gap-2`}>
           <div className="flex-1 min-w-0 flex justify-center">
             <GlobalSearch />
           </div>
           <RueckmeldungKnopf kompakt={neu} />
           <NeuigkeitenKnopf />
-          {/* Handy: der Arbeitszeit-Block bekommt eine eigene Zeile */}
-          {neu && <div className="basis-full sm:basis-auto flex justify-end shrink-0 empty:hidden"><AnwesenheitsKnopf /></div>}
+          {/* Handy und schmale Fenster: der Arbeitszeit-Block bekommt eine eigene Zeile */}
+          {neu && <div className="basis-full xl:basis-auto flex justify-end shrink-0 empty:hidden"><AnwesenheitsKnopf /></div>}
         </div>
       </div>
     </header>

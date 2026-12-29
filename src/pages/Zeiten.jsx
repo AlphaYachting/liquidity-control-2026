@@ -201,11 +201,24 @@ export default function Zeiten() {
     return k ? minuteVonIso(k) : (beginnVon[t] ?? null);
   };
 
+  // Pause, Arztbesuch und die Zeit zwischen zwei Anwesenheiten sind keine Lücke; nach Gehen endet der Tag
+  const anwRahmen = (t) => {
+    const a = anwVon(t);
+    if (!a?.kommen) return {};
+    const min = (iso) => minuteVonIso(iso);
+    const zwischen = a.bloecke.slice(1).map((b, i) => ({ von: min(a.bloecke[i].bis), bis: min(b.von) }));
+    return {
+      frei: [...a.pausen.map((p) => ({ von: min(p.von), bis: min(p.bis) })), ...a.arzt.map((p) => ({ von: min(p.von), bis: min(p.bis) })), ...zwischen].filter((x) => x.bis > x.von),
+      ...(a.zustand === 'weg' && a.gehen ? { tagesendeMinute: min(a.gehen) } : {}),
+    };
+  };
+
   const wochenTage = tage.map((t) => ({
     ...werteTagAus({
       tag: t,
       eintraege: eintraege.filter((e) => e.entry_date === t),
       tagesbeginnMinute: beginnFuer(t),
+      ...anwRahmen(t),
       istHeute: t === todayIso(),
       jetztMinute,
       abgeschlossen: !!abschluesse.find((a) => a.tag === t)?.bestaetigt_am,
@@ -222,7 +235,7 @@ export default function Zeiten() {
     .filter((e) => e.entry_date === tag)
     .sort((a, b) => (a.started_at || '').localeCompare(b.started_at || ''));
   const auswertung = werteTagAus({
-    tag, eintraege: tagesEintraege, istHeute, jetztMinute, tagesbeginnMinute: beginnFuer(tag),
+    tag, eintraege: tagesEintraege, istHeute, jetztMinute, tagesbeginnMinute: beginnFuer(tag), ...anwRahmen(tag),
     abgeschlossen: !!abschluesse.find((a) => a.tag === tag)?.bestaetigt_am,
   });
   const abschluss = abschluesse.find((a) => a.tag === tag);
