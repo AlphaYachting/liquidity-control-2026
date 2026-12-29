@@ -246,7 +246,10 @@ export function zustandJetzt(stempel, jetztIso) {
 // ---------------------------------------------------------------------------
 // Tagesauswertung
 
-const minZwischen = (a, b) => Math.max(0, Math.floor((new Date(b).getTime() - new Date(a).getTime()) / 60000));
+// Gerechnet wird mit den angezeigten Minuten (Sekunden abgeschnitten), damit sich jede Summe aus den
+// sichtbaren Uhrzeiten nachrechnen lässt.
+const minuteAbs = (z) => Math.floor(new Date(z).getTime() / 60000);
+export const minZwischen = (a, b) => Math.max(0, minuteAbs(b) - minuteAbs(a));
 
 // Anwesenheitsblöcke und Pausen aus den wirksamen Stempeln; ein offener Block endet bei `bisOffen`.
 export function bloeckeUndPausen(wirksam, bisOffen) {

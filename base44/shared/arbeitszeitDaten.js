@@ -6,7 +6,7 @@
 // Lage laden → Stempel anlegen → nachlesen + Nachweis suchen → Nachweis schreiben.
 import {
   EINSTELLUNG_KEYS, leseEinstellungen, modusFuer, wienTag, zustandJetzt, werteTagAus, spieleAb, erlaubt,
-  darfGenehmigen, abwesenheitAm, bloeckeUndPausen, wienZeitpunkt, plusTage, freigabeRecht, darfEntscheiden, INHABER_EMAIL,
+  darfGenehmigen, abwesenheitAm, bloeckeUndPausen, wienZeitpunkt, plusTage, freigabeRecht, darfEntscheiden, INHABER_EMAIL, minZwischen,
 } from './arbeitszeitKern.js';
 import { laufendeVon, laufendeEntfernen, timerVerbuchen } from './zeitBuchung.js';
 
@@ -253,7 +253,6 @@ export function arztTerminVorKommen(abwesenheiten, tag, kommenIso) {
   const von = wienZeitpunkt(tag, t.ab_uhr).toISOString();
   return von < kommenIso ? { von, bis: kommenIso } : null;
 }
-const min = (a, b) => Math.max(0, Math.floor((Date.parse(b) - Date.parse(a)) / 60000));
 
 // neuOffen: durch Stempeln verändert → muss (wieder) freigegeben werden. Bei einer genehmigten
 // Stempelkorrektur bleibt eine erteilte Freigabe bestehen, nur die Minuten werden angepasst.
@@ -262,7 +261,7 @@ export async function arztAntragAbgleichen(db, email, tag, stempel, { antrag, vo
   const { arzt } = bloeckeUndPausen(spieleAb(stempel).wirksam, null);
   const bloecke = arzt.filter((a) => !a.offen && a.bis).map(({ von, bis }) => ({ von, bis }));
   const v = vorab || da?.nachher?.vorab || null;
-  const minuten = bloecke.reduce((s, b) => s + min(b.von, b.bis), 0) + (v ? min(v.von, v.bis) : 0);
+  const minuten = bloecke.reduce((s, b) => s + minZwischen(b.von, b.bis), 0) + (v ? minZwischen(v.von, v.bis) : 0);
   const nachher = { bloecke, vorab: v, minuten };
   if (!da) {
     if (!minuten) return null;

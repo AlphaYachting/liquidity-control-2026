@@ -95,7 +95,7 @@ export default function AnwesenheitsAntraege({ antraege, onAusfuellen, onGeaende
                 <span className="w-[60px] font-semibold tabular-nums">{tagText(a.tag)}</span>
                 <span className="flex-1 min-w-[200px]">
                   {antragText(a)}
-                  <span className="block text-xs" style={{ color: RITTLER.textSecondary }}>„{a.grund}“{a.kommentar ? ` — Antwort: ${a.kommentar}` : ''}</span>
+                  <span className="block text-xs" style={{ color: RITTLER.textSecondary }}>{a.art === 'arzt' ? (a.status === 'offen' ? `Zählt, sobald er freigegeben ist.${a.nachweis_uri ? '' : ' Am schnellsten geht es mit Zeitbestätigung.'}` : '') : `„${a.grund}“`}{a.kommentar ? ` Antwort: ${a.kommentar}` : ''}</span>
                 </span>
                 <span className="text-[10.5px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-[2px]"
                   style={a.status === 'genehmigt' ? { color: STATUS_COLORS.doneText, backgroundColor: STATUS_COLORS.doneSurface } : { color: STATUS_COLORS.attention, backgroundColor: STATUS_COLORS.attentionSurface }}>

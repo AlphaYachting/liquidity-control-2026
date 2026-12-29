@@ -1,7 +1,7 @@
 // Freigaben zur Arbeitszeit: alles Offene sammeln und vorsortieren (rein lesend).
 // „Unauffällig“ heißt nur: Der Server hat einen Beleg oder die Änderung ist klein. Entschieden wird immer
 // von einem Menschen; die Sammelfreigabe ist dieselbe Entscheidung mit einem Klick.
-import { wienTag, wienUhr, plusTage, spieleAb, bloeckeUndPausen, darfEntscheiden, arbeitstageZwischen, urlaubsStand } from './arbeitszeitKern.js';
+import { wienTag, wienUhr, plusTage, spieleAb, bloeckeUndPausen, minZwischen, darfEntscheiden, arbeitstageZwischen, urlaubsStand } from './arbeitszeitKern.js';
 import { ladeStempel, ladeBuchungen, freigabeRechtVon, inhaberAbwesend } from './arbeitszeitDaten.js';
 import { stempelNachAntrag } from './arbeitszeitAntraege.js';
 
@@ -12,7 +12,7 @@ const diff = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 60000);
 // Arbeitszeit aus Stempeln; ein noch offener Block zählt bis jetzt (vorher wie nachher gleich gerechnet)
 function zeitAus(stempel, jetztIso) {
   const { bloecke, pausen, arzt } = bloeckeUndPausen(spieleAb(stempel).wirksam, jetztIso);
-  const summe = (l) => l.reduce((x, b) => x + Math.max(0, diff(b.bis, b.von)), 0);
+  const summe = (l) => l.reduce((x, b) => x + minZwischen(b.von, b.bis), 0);
   return summe(bloecke) - summe(pausen) - summe(arzt);
 }
 const mail = (v) => String(v || '').toLowerCase();
