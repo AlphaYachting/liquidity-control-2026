@@ -11,7 +11,7 @@ import Bestaetigung from './Bestaetigung';
 // Freigegeben wird auf der Seite „Freigaben“ (ZeitFreigaben.jsx).
 
 const tagText = (t) => `${t.slice(8, 10)}.${t.slice(5, 7)}.`;
-const STATUS_TEXT = { offen: 'offen', genehmigt: 'genehmigt', abgelehnt: 'abgelehnt', zurueckgezogen: 'zurückgezogen' };
+const STATUS_TEXT = { offen: 'offen', genehmigt: 'freigegeben', abgelehnt: 'abgelehnt', zurueckgezogen: 'zurückgezogen' };
 
 export function antragText(a) {
   const n = a.nachher || {};

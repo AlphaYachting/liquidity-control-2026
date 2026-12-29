@@ -104,7 +104,7 @@ export default function StempelAntragDialog({ vorlage, onClose, onGestellt }) {
             </div>
           )}
           <p className="text-xs" style={{ color: RITTLER.textSecondary }}>
-            {typ === 'ende_angeben' ? 'Projektzeit braucht keine Freigabe — sie wird sofort gebucht.' : 'Wird erst wirksam, wenn der Antrag genehmigt ist.'}
+            {typ === 'ende_angeben' ? 'Projektzeit braucht keine Freigabe — sie wird sofort gebucht.' : 'Wird erst wirksam, wenn der Antrag freigegeben ist.'}
           </p>
           {fehler && <p className="text-xs font-semibold" style={{ color: STATUS_COLORS.critical }}>{fehler}</p>}
           <div className="flex justify-end gap-2 pt-1">

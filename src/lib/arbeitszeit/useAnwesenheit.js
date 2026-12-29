@@ -135,6 +135,12 @@ export function useAnwesenheit(email) {
     return () => document.removeEventListener('visibilitychange', sichtbar);
   }, [moeglich, mail, qc]);
 
+  // Der Server legt Klärfälle beim Abfragen des Stands an — danach die Liste in „Meine Zeiten“ nachziehen
+  const zuKlaeren = stand?.zuKlaeren;
+  useEffect(() => {
+    if (zuKlaeren) qc.invalidateQueries({ queryKey: ['anwesenheitWoche'], refetchType: 'active' });
+  }, [zuKlaeren, qc]);
+
   const [laeuft, setLaeuft] = useState(null); // Art des Knopfdrucks, der gerade gesendet wird
   const [fehlgeschlagen, setFehlgeschlagen] = useState(null); // { art, vorgang_id, notiz } für „Erneut versuchen“
 
