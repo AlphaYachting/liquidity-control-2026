@@ -1,5 +1,5 @@
 import { TAGE, FELD_TEXT } from '../../../base44/shared/mitarbeiterdaten.js';
-import { WOCHENTAG, dauer, saldo } from './wienZeit';
+import { WOCHENTAG, dauer, saldo } from './wienZeit.js';
 
 // Mitarbeiterdaten und Übernahmestand: Anzeigeformate und Eingaben. Gerechnet und geprüft wird am Server.
 export { TAGE, FELD_TEXT };

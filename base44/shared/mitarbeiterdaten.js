@@ -191,7 +191,14 @@ export async function speichern(db, wer, e, jetzt = new Date()) {
     ...(antwort ? { antwort } : {}),
     ...(neuAnfordern ? { bestaetigung: 'angefordert', angefordert_am: jetzt.toISOString(), bestaetigen_bis: frist(konto.bestaetigen_bis, jetzt), ...(antwort ? {} : { antwort: '' }) } : {}),
   };
-  const neu = konto ? await db.Arbeitszeitkonto.update(konto.id, daten) : await db.Arbeitszeitkonto.create({ ...daten, bestaetigung: 'nicht_angefordert' });
+  let neu;
+  try {
+    neu = konto ? await db.Arbeitszeitkonto.update(konto.id, daten) : await db.Arbeitszeitkonto.create({ ...daten, bestaetigung: 'nicht_angefordert' });
+  } catch (err) {
+    // Wochenstunden zurücksetzen, sonst wären sie geändert, ohne dass es im Verlauf steht
+    if (planNeu) await db.Setting.update(modellRow.id, { value: modellRow.value }).catch(() => null);
+    throw err;
+  }
   return { konto: neu, geaendert: felder, neuAngefordert: neuAnfordern };
 }
 // Nach einer Korrektur bleiben mindestens drei Tage Zeit
