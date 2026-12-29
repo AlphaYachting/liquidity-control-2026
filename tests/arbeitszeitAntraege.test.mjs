@@ -68,14 +68,15 @@ await fall('Gehen vergessen: Gehen angeben → genehmigt → Arbeitszeit zählt,
   // Person füllt beide Entwürfe aus
   const g = await antragStellen(db, MAIL, { antrag_id: gehenE.id, nachher: { zeit: zi(TAG, '17:00') }, grund: 'Vergessen auszustempeln' }, z(TAG, '21:05'));
   assert.equal(g.antrag.status, 'offen');
-  const e = await antragStellen(db, MAIL, { antrag_id: endeE.id, nachher: { bis: zi(TAG, '16:30') }, grund: 'Timer vergessen zu stoppen' }, z(TAG, '21:05'));
-  assert.equal(e.antrag.status, 'offen');
-  // Offene Anträge zählen nirgends
-  assert.equal(db.TimeEntry.rows.length, 0);
+  const e = await antragStellen(db, MAIL, { antrag_id: endeE.id, nachher: { bis: zi(TAG, '16:30') }, grund: '' }, z(TAG, '21:05'));
+  // Projektzeit braucht keine Freigabe (29.12.2026): das Timer-Ende ist sofort gebucht
+  assert.equal(e.gebucht, true);
+  assert.equal(e.antrag.status, 'genehmigt');
+  assert.equal(db.TimeEntry.rows.length, 1);
   // Ein neuer Timer läuft inzwischen am nächsten Tag — darf beim Genehmigen nicht verschwinden
   db.LaufendeZeitbuchung.rows.push({ id: 'lneu', person_email: MAIL, project_id: 'p1', gestartet_am: zi('2026-10-20', '08:30') });
-  const r = await antraegeEntscheiden(db, ALFONS, { ids: [e.antrag.id, g.antrag.id], entscheidung: 'genehmigt' }, z('2026-10-20', '09:00'));
-  assert.deepEqual(r.ergebnis.map((x) => x.status), ['genehmigt', 'genehmigt']);
+  const r = await antraegeEntscheiden(db, ALFONS, { ids: [g.antrag.id], entscheidung: 'genehmigt' }, z('2026-10-20', '09:00'));
+  assert.deepEqual(r.ergebnis.map((x) => x.status), ['genehmigt']);
   assert.equal(db.TimeEntry.rows.length, 1);
   assert.equal(db.TimeEntry.rows[0].duration_minutes, 210);
   assert.equal(db.LaufendeZeitbuchung.rows.length, 1, 'laufender Timer bleibt');

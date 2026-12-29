@@ -98,7 +98,6 @@ export function pruefeBuchungAntrag({ buchung, buchungen = [], stempel = [], ant
 export async function antragStellen(db, email, eingabe, jetzt = new Date(), { stempelt = true } = {}) {
   const jetztIso = jetzt.toISOString();
   const grund = String(eingabe.grund || '').trim();
-  if (grund.length < GRUND_MIN) return fehler('Bitte kurz begründen');
 
   if (eingabe.vorgang_id) {
     const schon = await db.Zeitantrag.filter({ person_email: email, vorgang_id: eingabe.vorgang_id }, 'created_date', 1);
@@ -119,6 +118,9 @@ export async function antragStellen(db, email, eingabe, jetzt = new Date(), { st
     if (!['aendern', 'loeschen', 'nachtragen'].includes(eingabe.art)) return fehler('Diese Änderung ist nicht vorgesehen');
     antrag = { person_email: email, ziel: eingabe.ziel, art: eingabe.art, ziel_id: eingabe.ziel_id || null, tag: eingabe.tag, nachher: eingabe.nachher || {}, grund };
   }
+
+  // Projektzeit (Timer-Ende) braucht weder Freigabe noch Begründung
+  if (antrag.art !== 'ende_angeben' && grund.length < GRUND_MIN) return fehler('Bitte kurz begründen');
 
   // Ein offener Antrag je Ziel — sonst widersprechen sich zwei Genehmigungen
   if (antrag.ziel_id) {
