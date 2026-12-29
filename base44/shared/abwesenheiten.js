@@ -81,6 +81,8 @@ export async function abwesenheitStand(db, email, einst, jetzt = new Date()) {
     eigene: eigene
       .filter((a) => a.status !== 'zurueckgezogen' && ende(a) >= plusTage(heute, -400))
       .map((a) => ({ ...a, tage: a.art === 'arzt' ? null : arbeitstageZwischen(email, a.von, a.bis || heute, einst) })),
+    // Eigenes Arbeitszeitmodell — damit der Browser Arbeitstage mit demselben Kern vorrechnen kann
+    einst: { neuAb: einst.neuAb, pilot: einst.pilot.includes(email) ? [email] : [], modell: { personen: { [email]: einst.modell.personen?.[email] || [] } } },
     team: team.map((m) => ({ email: mail(m.email), name: m.name })),
     // Wer ist wann weg — ohne Grund
     kalender: alle.filter((x) => (x.until || x.day) >= heute && name[mail(x.person_email)])

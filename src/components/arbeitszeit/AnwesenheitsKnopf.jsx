@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { LogIn, LogOut, Coffee, Play, RotateCw } from 'lucide-react';
+import { LogIn, LogOut, Coffee, Play, RotateCw, ChevronDown, Stethoscope, Home, Thermometer, CalendarDays } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import KrankDialog from './KrankDialog';
 import { useAuth } from '@/lib/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -7,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { RITTLER, STATUS_COLORS } from '@/components/sprint/sprintConfig';
 import { useAnwesenheit, uhrzeit, dauer } from '@/lib/arbeitszeit/useAnwesenheit';
 
-// Kommen · Pause · Gehen — ganz rechts in der Kopfleiste, auf jeder Seite.
+// Kommen · Pause · Gehen, dazu im Menü Arzt, Homeoffice und Krank — ganz rechts in der Kopfleiste, auf jeder Seite.
 // EIN geschlossener Block (gleicher Rahmen wie Suche und Rückmeldung): links der Zustand mit
 // Uhrzeit, rechts davon nur die Schritte, die jetzt möglich sind — durch feine Linien getrennt.
 // Unsichtbar für alle, für die die neue Arbeitszeiterfassung (noch) nicht gilt.
@@ -44,14 +47,16 @@ export default function AnwesenheitsKnopf() {
   const { user } = useAuth();
   const { sichtbar, stand, laeuft, fehlgeschlagen, stempeln, erneut, jetzt } = useAnwesenheit(user?.email);
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [gehenOffen, setGehenOffen] = useState(false);
+  const [krankOffen, setKrankOffen] = useState(false);
   const [notiz, setNotiz] = useState('');
   const [, setTakt] = useState(0);
 
   // Anzeige der laufenden Arbeitszeit — alle 30 s, nur während jemand da ist
   const zustand = stand?.zustand;
   useEffect(() => {
-    if (zustand !== 'da' && zustand !== 'pause') return undefined;
+    if (!zustand || zustand === 'weg') return undefined;
     const i = setInterval(() => setTakt((t) => t + 1), 30 * 1000);
     return () => clearInterval(i);
   }, [zustand]);
@@ -73,6 +78,8 @@ export default function AnwesenheitsKnopf() {
     if (r?.gebucht) {
       toast({ description: `Timer gestoppt: ${dauer(r.gebucht.minuten)} auf ${r.gebucht.projekt_titel || 'Projekt'} gebucht.` });
     }
+    if (r?.krankBeendet) toast({ description: 'Willkommen zurück. Dein Krankenstand endet mit gestern.' });
+    if (r?.arztAntrag) toast({ description: 'Der Arztbesuch zählt, sobald er freigegeben ist. Die Zeitbestätigung hängst du in „Meine Zeiten“ an.' });
   };
 
   const gehenBestaetigen = async () => {
@@ -90,7 +97,7 @@ export default function AnwesenheitsKnopf() {
     status = {
       farbe: STATUS_COLORS.done,
       text: STATUS_COLORS.doneText,
-      lang: `seit ${uhrzeit(h.kommen)} · ${dauer(arbeitszeit)}`,
+      lang: `${h.ort === 'homeoffice' ? 'Homeoffice ' : ''}seit ${uhrzeit(h.kommen)} · ${dauer(arbeitszeit)}`,
       kurz: dauer(arbeitszeit),
       title: `Gekommen ${uhrzeit(h.kommen)} · Arbeitszeit ${dauer(arbeitszeit)} · davon auf Projekten ${dauer(h.projektzeitMin)}`,
     };
@@ -118,8 +125,29 @@ export default function AnwesenheitsKnopf() {
         Pause beenden
       </Segment>
     );
+  } else if (zustand === 'arzt') {
+    status = {
+      farbe: STATUS_COLORS.neutral,
+      text: RITTLER.black,
+      lang: `beim Arzt seit ${uhrzeit(stand.seit)}`,
+      kurz: `Arzt ${uhrzeit(stand.seit)}`,
+      title: `Beim Arzt seit ${uhrzeit(stand.seit)} · Arbeitszeit bisher ${dauer(arbeitszeit)}`,
+    };
+    schritte = (
+      <>
+        <Segment stark gesperrt={gesperrt} onClick={() => ausfuehren('arzt_ende')} icon={<Play className="w-4 h-4" />}>
+          Zurück
+        </Segment>
+        <Segment kurz gesperrt={gesperrt} onClick={() => setGehenOffen(true)} icon={icon(LogOut)} title="Nach dem Arzt nicht mehr zurückgekommen">
+          Gehen
+        </Segment>
+      </>
+    );
   } else {
-    status = warSchonDa ? {
+    status = stand.krank && !warSchonDa ? {
+      farbe: STATUS_COLORS.critical, text: RITTLER.black, lang: 'krank gemeldet', kurz: 'krank',
+      title: 'Du bist krank gemeldet. „Kommen“ beendet den Krankenstand.',
+    } : warSchonDa ? {
       farbe: RITTLER.line,
       text: RITTLER.textSecondary,
       lang: `heute ${dauer(h.arbeitszeitMin)}`,
@@ -132,6 +160,13 @@ export default function AnwesenheitsKnopf() {
       </Segment>
     );
   }
+
+  const menue = [
+    zustand === 'weg' && { text: 'Kommen im Homeoffice', Icon: Home, tun: () => ausfuehren('kommen', { ort: 'homeoffice' }) },
+    zustand === 'da' && { text: stand.timer ? 'Zum Arzt (Timer stoppt mit)' : 'Zum Arzt', Icon: Stethoscope, tun: () => ausfuehren('arzt_start') },
+    !stand.krank && { text: zustand === 'weg' ? 'Krank melden' : 'Krank nach Hause', Icon: Thermometer, tun: () => setKrankOffen(true) },
+    { text: 'Urlaub oder Termin eintragen', Icon: CalendarDays, tun: () => navigate('/zeiten?ansicht=abwesenheit') },
+  ].filter(Boolean);
 
   const hinweis = stand.zuKlaeren > 0
     ? { text: `${stand.zuKlaeren} zu klären`, title: 'Automatisch beendete Zeiten, zu denen noch eine Angabe fehlt' }
@@ -176,8 +211,25 @@ export default function AnwesenheitsKnopf() {
               Erneut senden
             </Segment>
           ) : schritte}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" aria-label="Arzt, Homeoffice, Krank, Urlaub" title="Arzt, Homeoffice, Krank, Urlaub"
+                className="h-full px-2 flex items-center border-l hover:bg-muted transition-colors" style={{ borderColor: RITTLER.line }}>
+                <ChevronDown className="w-4 h-4" style={{ color: RITTLER.textSecondary }} />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {menue.map(({ text, Icon, tun }) => (
+                <DropdownMenuItem key={text} disabled={gesperrt} onSelect={tun} className="gap-2">
+                  <Icon className="w-4 h-4" /> {text}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
+
+      {krankOffen && <KrankDialog email={user?.email} da={zustand !== 'weg'} timer={stand.timer} onClose={() => setKrankOffen(false)} />}
 
       <Dialog open={gehenOffen} onOpenChange={setGehenOffen}>
         <DialogContent className="max-w-sm">
