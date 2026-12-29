@@ -1,6 +1,6 @@
 {
   "name": "Stempel",
-  "description": "Anwesenheitsstempel (Kommen, Pause, Gehen) nach \u00a7 26 AZG. Wird ausschlie\u00dflich serverseitig angelegt (Funktionen stempeln, zeitAntragEntscheiden, zeitAdminAendern, arbeitszeitAutomatik). Nie l\u00f6schen \u2014 Korrekturen \u00fcber status und ersetzt_durch.",
+  "description": "Anwesenheitsstempel (Kommen, Pause, Gehen) nach § 26 AZG. Wird ausschließlich serverseitig angelegt (Funktionen stempeln, zeitAntragEntscheiden, zeitAdminAendern, arbeitszeitAutomatik). Nie löschen — Korrekturen über status und ersetzt_durch.",
   "type": "object",
   "properties": {
     "person_email": {
@@ -17,6 +17,8 @@
         "kommen",
         "pause_start",
         "pause_ende",
+        "arzt_start",
+        "arzt_ende",
         "gehen"
       ]
     },
@@ -43,7 +45,7 @@
         "storniert"
       ],
       "default": "gueltig",
-      "description": "ungueltig = widerspr\u00fcchlicher Doppelstempel (z. B. zwei Tabs gleichzeitig), storniert = durch Antrag oder Admin ersetzt"
+      "description": "ungueltig = widersprüchlicher Doppelstempel (z. B. zwei Tabs gleichzeitig), storniert = durch Antrag oder Admin ersetzt"
     },
     "status_grund": {
       "type": "string"
@@ -57,11 +59,19 @@
     },
     "vorgang_id": {
       "type": "string",
-      "description": "Vorgangsnummer des Knopfdrucks \u2014 macht den Aufruf wiederholbar ohne Doppelung"
+      "description": "Vorgangsnummer des Knopfdrucks — macht den Aufruf wiederholbar ohne Doppelung"
     },
     "erfasst_von": {
       "type": "string",
-      "description": "wer den Stempel ausgel\u00f6st hat (Person, Alfons, automatik)"
+      "description": "wer den Stempel ausgelöst hat (Person, Alfons, automatik)"
+    },
+    "ort": {
+      "type": "string",
+      "enum": [
+        "buero",
+        "homeoffice"
+      ],
+      "description": "nur bei Kommen: wo gearbeitet wird"
     }
   },
   "required": [

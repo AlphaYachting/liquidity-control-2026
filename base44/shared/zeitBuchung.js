@@ -45,11 +45,8 @@ export async function buchungsfelder(db, projectId) {
   };
 }
 
-export async function taetigkeitVon(db, kategorie, ticketId) {
-  if (ticketId) {
-    const ticket = await db.Ticket.get(ticketId).catch(() => null);
-    if (ticket) return ticket.role === 'Beratung' ? 'beratung' : 'umsetzung';
-  }
+export function taetigkeitVon(kategorie, ticket) {
+  if (ticket) return ticket.role === 'Beratung' ? 'beratung' : 'umsetzung';
   if (kategorie === 'intern') return 'vertrieb';
   if (kategorie === 'aufwand') return 'beratung';
   return 'umsetzung';
@@ -89,10 +86,14 @@ export async function timerVerbuchen(db, laufende, { notiz = '', endeIso, abzugM
   const gemessen = Math.max(0, Math.floor((ende.getTime() - new Date(laufende.gestartet_am).getTime()) / 60000));
   const minuten = Math.max(0, gemessen - (Number(abzugMinuten) || 0));
   const buchTag = tag || String(laufende.gestartet_am).slice(0, 10);
-  const [art, ueber] = await Promise.all([
-    taetigkeitVon(db, kategorie, laufende.ticket_id),
+  const [ticket, ueber] = await Promise.all([
+    laufende.ticket_id ? db.Ticket.get(laufende.ticket_id).catch(() => null) : null,
     ueberKontingent(db, project, buchTag, minuten),
   ]);
+
+  const art = taetigkeitVon(kategorie, ticket);
+  // Change-Request-Ticket = Zusatzleistung außerhalb des Festpreises, wie in zeitStoppen
+  const mehraufwand = kategorie !== 'intern' && ticket?.origin === 'change_request';
 
   const eintrag = await db.TimeEntry.create({
     ...felder,
@@ -107,6 +108,7 @@ export async function timerVerbuchen(db, laufende, { notiz = '', endeIso, abzugM
     duration_minutes: minuten,
     hours: Math.round((minuten / 60) * 100) / 100,
     taetigkeit: art,
+    ...(mehraufwand ? { mehrleistung: true } : {}),
     quelle: 'timer',
     note: [...new Set([laufende.notiz, notiz].map((t) => String(t || '').trim()).filter(Boolean))].join(' · '),
     source: 'bestaetigt',

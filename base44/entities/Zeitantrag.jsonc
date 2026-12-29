@@ -1,22 +1,23 @@
 {
-  "description": "Antrag auf Nachtragen, \u00c4ndern oder L\u00f6schen von Stempeln und Zeitbuchungen. Offene Antr\u00e4ge z\u00e4hlen nirgends \u2014 erst die Genehmigung (Funktion zeitAntragEntscheiden) legt Stempel bzw. Buchungen an oder \u00e4ndert sie. Status entwurf = von der Automatik angelegt, wartet auf Angaben der Person (Gehen unklar, Timer-Ende).",
+  "description": "Antrag auf Nachtragen, Ändern oder Löschen von Stempeln und Zeitbuchungen. Offene Anträge zählen nirgends — erst die Genehmigung (Funktion zeitAntragEntscheiden) legt Stempel bzw. Buchungen an oder ändert sie. Status entwurf = von der Automatik angelegt, wartet auf Angaben der Person (Gehen unklar, Timer-Ende).",
   "name": "Zeitantrag",
   "properties": {
     "angewendet_ids": {
-      "description": "Ids der beim Genehmigen angelegten oder ge\u00e4nderten Datens\u00e4tze",
+      "description": "Ids der beim Genehmigen angelegten oder geänderten Datensätze",
       "items": {
         "type": "string"
       },
       "type": "array"
     },
     "art": {
-      "description": "gehen_angeben = nach automatischem Ausstempeln, ende_angeben = Ende eines automatisch angehaltenen Timers",
+      "description": "gehen_angeben = nach automatischem Ausstempeln, ende_angeben = Ende eines automatisch angehaltenen Timers, arzt = gestempelter Arztbesuch zaehlt nach Freigabe als Arbeitszeit (ein Antrag je Tag)",
       "enum": [
         "nachtragen",
         "aendern",
         "loeschen",
         "gehen_angeben",
-        "ende_angeben"
+        "ende_angeben",
+        "arzt"
       ],
       "type": "string"
     },
@@ -58,12 +59,12 @@
       "type": "string"
     },
     "vorgang_id": {
-      "description": "Vorgangsnummer \u2014 macht das Stellen wiederholbar ohne Doppelung",
+      "description": "Vorgangsnummer — macht das Stellen wiederholbar ohne Doppelung",
       "type": "string"
     },
     "vorher": {
       "additionalProperties": true,
-      "description": "Stand vor der \u00c4nderung (Anzeige und Nachweis)",
+      "description": "Stand vor der Änderung (Anzeige und Nachweis)",
       "type": "object"
     },
     "ziel": {
@@ -75,6 +76,13 @@
     },
     "ziel_id": {
       "description": "Id des betroffenen Stempels bzw. der Buchung (bei aendern/loeschen)",
+      "type": "string"
+    },
+    "nachweis_uri": {
+      "type": "string",
+      "description": "private Datei, z. B. Zeitbestaetigung des Arztes"
+    },
+    "nachweis_name": {
       "type": "string"
     }
   },

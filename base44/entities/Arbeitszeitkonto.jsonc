@@ -1,0 +1,66 @@
+{
+  "name": "Arbeitszeitkonto",
+  "type": "object",
+  "description": "Startwerte fuer Urlaub und Zeitkonto je Person zu einem Stichtag. Der laufende Stand wird immer gerechnet, nie gespeichert.",
+  "properties": {
+    "person_email": {
+      "type": "string",
+      "format": "email"
+    },
+    "stand_ab": {
+      "type": "string",
+      "format": "date",
+      "description": "Stichtag der Startwerte; ab hier wird gerechnet"
+    },
+    "urlaub_rest": {
+      "type": "number",
+      "description": "offene Urlaubstage am Stichtag inkl. laufendem Anspruch"
+    },
+    "urlaub_anspruch": {
+      "type": "number",
+      "description": "Urlaubstage je Urlaubsjahr (Arbeitstage)"
+    },
+    "urlaubsjahr_beginn": {
+      "type": "string",
+      "description": "MM-TT, z. B. 01-01"
+    },
+    "zeitkonto_start_min": {
+      "type": "number",
+      "default": 0,
+      "description": "Plus- oder Minusminuten am Stichtag"
+    }
+  },
+  "required": [
+    "person_email",
+    "stand_ab"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "data.person_email": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

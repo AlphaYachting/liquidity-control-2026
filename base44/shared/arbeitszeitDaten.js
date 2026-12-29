@@ -6,11 +6,11 @@
 // Lage laden → Stempel anlegen → nachlesen + Nachweis suchen → Nachweis schreiben.
 import {
   EINSTELLUNG_KEYS, leseEinstellungen, modusFuer, wienTag, zustandJetzt, werteTagAus, spieleAb, erlaubt,
-  darfGenehmigen,
+  darfGenehmigen, abwesenheitAm, bloeckeUndPausen, wienZeitpunkt, plusTage,
 } from './arbeitszeitKern.js';
 import { laufendeVon, laufendeEntfernen, timerVerbuchen } from './zeitBuchung.js';
 
-export const STEMPEL_ARTEN = ['kommen', 'pause_start', 'pause_ende', 'gehen'];
+export const STEMPEL_ARTEN = ['kommen', 'pause_start', 'pause_ende', 'arzt_start', 'arzt_ende', 'gehen'];
 
 export async function ladeEinstellungen(db) {
   const rows = await db.Setting.filter({ key: { $in: EINSTELLUNG_KEYS } }, 'key', 20).catch(() => []);
@@ -24,6 +24,9 @@ export async function istAbwesend(db, email, tag) {
   const rows = await db.FocusDay.filter({ person_email: email, type: 'abwesend', day: { $lte: tag } }, '-day', 30).catch(() => []);
   return rows.some((f) => f.day <= tag && (f.until || f.day) >= tag);
 }
+
+export const ladeAbwesenheiten = (db, email) => db.Abwesenheit.filter({ person_email: email }, '-von', 500).catch(() => []);
+const ladeArztAntrag = (db, email, tag) => db.Zeitantrag.filter({ person_email: email, tag, art: 'arzt' }, 'created_date', 1).catch(() => []);
 
 export async function offeneAntraege(db, email, tag = null) {
   const q = { person_email: email, status: 'offen', ...(tag ? { tag } : {}) };
@@ -44,7 +47,7 @@ export async function stempelZuVorgang(db, email, vorgangId) {
 // Alles für eine Person und einen Tag in einer parallelen Runde. `einst` kann vorgegeben werden
 // (Prüfskripte); sonst wird es in derselben Runde gelesen.
 export async function ladeLage(db, email, tag, { einst = null, vorgangId = null } = {}) {
-  const [settingRows, vorgang, stempel, laufende, buchungen, abwesend, entwuerfe, eigeneOffen, alleOffen] = await Promise.all([
+  const [settingRows, vorgang, stempel, laufende, buchungen, fokusAbwesend, entwuerfe, eigeneOffen, alleOffen, abwesenheiten, arztRows] = await Promise.all([
     einst ? null : db.Setting.filter({ key: { $in: EINSTELLUNG_KEYS } }, 'key', 20).catch(() => []),
     stempelZuVorgang(db, email, vorgangId),
     ladeStempel(db, email, tag),
@@ -54,12 +57,26 @@ export async function ladeLage(db, email, tag, { einst = null, vorgangId = null 
     zuKlaeren(db, email),
     offeneAntraege(db, email),
     db.Zeitantrag.filter({ status: 'offen' }, 'created_date', 500).catch(() => []),
+    ladeAbwesenheiten(db, email),
+    ladeArztAntrag(db, email, tag),
   ]);
   return {
+    abwesenheiten, arztAntrag: arztRows[0] || null, ...abwesenheitFuerSoll(abwesenheiten, tag, fokusAbwesend),
     einst: einst || leseEinstellungen(settingRows || []),
-    vorgang, stempel, laufende, buchungen, abwesend, entwuerfe, eigeneOffen, alleOffen,
+    vorgang, stempel, laufende, buchungen, entwuerfe, eigeneOffen, alleOffen,
   };
 }
+
+// Wirkung einer Abwesenheit auf das Soll: Zeitausgleich lässt das Soll stehen (er kostet Zeitkonto),
+// „krank nach Hause“ kürzt es auf die bis dahin gearbeitete Zeit, alles andere setzt es auf null.
+export function abwesenheitFuerSoll(abwesenheiten, tag, fokusAbwesend) {
+  const a = abwesenheitAm(abwesenheiten, tag);
+  if (!a) return { abwesend: !!fokusAbwesend, teilkrank: false };
+  if (a.art === 'zeitausgleich') return { abwesend: false, teilkrank: false };
+  if (a.art === 'krank' && a.von === tag && a.ab_uhr) return { abwesend: false, teilkrank: true };
+  return { abwesend: true, teilkrank: false };
+}
+export const arztGenehmigt = (antrag) => (antrag?.status === 'genehmigt' ? Number(antrag.nachher?.minuten) || 0 : 0);
 
 // Auswertung des Tages aus einer geladenen Lage (rein rechnend)
 export function auswertungAus(email, tag, lage, jetztIso) {
@@ -67,7 +84,7 @@ export function auswertungAus(email, tag, lage, jetztIso) {
   const auswertung = werteTagAus({
     tag, stempel: lage.stempel, buchungen: lage.buchungen, jetztIso, sollMin: modus.sollMin,
     abwesend: lage.abwesend, offeneAntraege: lage.eigeneOffen.filter((a) => a.tag === tag).length,
-    stempelt: modus.stempelt,
+    stempelt: modus.stempelt, teilkrank: lage.teilkrank, arztGenehmigtMin: arztGenehmigt(lage.arztAntrag),
   });
   return { modus, auswertung };
 }
@@ -77,8 +94,11 @@ export function standAus(email, tag, lage, jetztIso) {
   const { modus, auswertung } = auswertungAus(email, tag, lage, jetztIso);
   if (!modus.neu) return { aktiv: false, jetzt: jetztIso, tag };
   const laufende = lage.laufende;
+  const heuteWeg = abwesenheitAm(lage.abwesenheiten, tag);
   return {
     aktiv: true,
+    krank: heuteWeg?.art === 'krank',
+    abwesenheit: heuteWeg?.art || null,
     jetzt: jetztIso,
     tag,
     stempelt: modus.stempelt,
@@ -99,6 +119,9 @@ export function standAus(email, tag, lage, jetztIso) {
       hinweise: auswertung.hinweise,
       bloecke: auswertung.bloecke,
       pausen: auswertung.pausen,
+      arztMin: auswertung.arztMin,
+      arztGenehmigtMin: auswertung.arztGenehmigtMin,
+      ort: auswertung.ort,
     },
     timer: laufende ? {
       id: laufende.id, project_id: laufende.project_id, ticket_id: laufende.ticket_id || null,
@@ -112,7 +135,7 @@ export function standAus(email, tag, lage, jetztIso) {
 
 // Der ganze Ablauf eines Knopfdrucks — hier statt in der Funktion, damit er prüfbar ist.
 // Ergebnis: { status (HTTP), extra, stand } — stand ist der neue Stand für den Browser.
-export async function stempelnAblauf(db, email, einst, { art, vorgang_id, erwartet, notiz = '' }, jetzt = new Date()) {
+export async function stempelnAblauf(db, email, einst, { art, vorgang_id, erwartet, notiz = '', ort }, jetzt = new Date()) {
   if (!STEMPEL_ARTEN.includes(art)) return { status: 400, extra: { fehler: 'Unbekannte Art' }, ohneStand: true };
   const jetztIso = jetzt.toISOString();
   const tag = wienTag(jetzt);
@@ -141,15 +164,28 @@ export async function stempelnAblauf(db, email, einst, { art, vorgang_id, erwart
   // Pause und Gehen stoppen einen laufenden Timer von heute — vor dem Stempel, damit nie ein Timer
   // in einer Pause weiterläuft. Bei Wiederholung erkennt timerVerbuchen die Buchung wieder.
   let gebucht = null;
-  if ((art === 'pause_start' || art === 'gehen') && lage.laufende && wienTag(lage.laufende.gestartet_am) === tag) {
+  if (['pause_start', 'arzt_start', 'gehen'].includes(art) && lage.laufende && wienTag(lage.laufende.gestartet_am) === tag) {
     const l = lage.laufende;
     const r = await timerVerbuchen(db, l, { notiz, endeIso: jetztIso, tag });
     gebucht = { id: r.eintrag.id, minuten: r.eintrag.duration_minutes, project_id: r.eintrag.project_id, projekt_titel: l.projekt_titel || '' };
     lage = { ...lage, laufende: null, buchungen: r.wiederholt ? lage.buchungen : [...lage.buchungen, r.eintrag] };
   }
 
+  // Kommen beendet einen laufenden Krankenstand von selbst (Meldung ohne Genehmigung, 28.12.2026)
+  let krankBeendet = false;
+  if (art === 'kommen') {
+    const k = lage.abwesenheiten.find((a) => a.art === 'krank' && a.status === 'gemeldet' && a.von <= tag && (a.bis || '9999-12-31') >= tag);
+    if (k && !(k.von === tag && k.ab_uhr)) {
+      await krankBeenden(db, k, tag);
+      krankBeendet = true;
+      const abwesenheiten = await ladeAbwesenheiten(db, email);
+      lage = { ...lage, abwesenheiten, ...abwesenheitFuerSoll(abwesenheiten, tag, await istAbwesend(db, email, tag)) };
+    }
+  }
+
   // Runde 2: Stempel anlegen
   const neu = await db.Stempel.create({
+    ...(art === 'kommen' ? { ort: ort === 'homeoffice' ? 'homeoffice' : 'buero' } : {}),
     person_email: email, tag, art, zeit: jetztIso, quelle: 'knopf', status: 'gueltig',
     ...(vorgang_id ? { vorgang_id } : {}), erfasst_von: email,
   });
@@ -161,6 +197,16 @@ export async function stempelnAblauf(db, email, einst, { art, vorgang_id, erwart
   ]);
   lage = { ...lage, stempel: stempelNeu };
   const { konflikte } = spieleAb(stempelNeu);
+  // Arztbesuch zu Ende (oder Termin vor dem ersten Kommen): der Antrag entsteht aus den Stempeln
+  if (!konflikte.includes(neu.id) && (art === 'arzt_ende' || (art === 'gehen' && zustand === 'arzt') || art === 'kommen')) {
+    const vorab = art === 'kommen' && !lage.stempel.some((s) => s.id !== neu.id && s.art === 'kommen' && (s.status || 'gueltig') === 'gueltig')
+      ? arztTerminVorKommen(lage.abwesenheiten, tag, jetztIso) : null;
+    if (art !== 'kommen' || vorab) {
+      const arztAntrag = await arztAntragAbgleichen(db, email, tag, stempelNeu, { antrag: lage.arztAntrag, vorab, neuOffen: true });
+      const ohne = lage.eigeneOffen.filter((a) => a.id !== arztAntrag?.id);
+      lage = { ...lage, arztAntrag, eigeneOffen: arztAntrag?.status === 'offen' ? [...ohne, arztAntrag] : ohne };
+    }
+  }
   const { auswertung } = auswertungAus(email, tag, lage, jetztIso);
 
   // Runde 4: Konflikte markieren und Nachweis schreiben, parallel
@@ -170,7 +216,53 @@ export async function stempelnAblauf(db, email, einst, { art, vorgang_id, erwart
   ]);
 
   if (konflikte.includes(neu.id)) return { status: 409, extra: { fehler: 'veraltet', gebucht }, stand: stand() };
-  return { status: 200, extra: { ok: true, art, gebucht }, stand: stand() };
+  return { status: 200, extra: { ok: true, art, gebucht, ...(krankBeendet ? { krankBeendet } : {}), ...(lage.arztAntrag?.status === 'offen' && art !== 'gehen' && ['arzt_ende', 'kommen'].includes(art) ? { arztAntrag: lage.arztAntrag.id } : {}) }, stand: stand() };
+}
+
+// ---------------------------------------------------------------------------
+// Arztbesuch — ein Antrag je Tag, immer aus den Stempeln gerechnet (nie von Hand eingetippt).
+// nachher: { bloecke: [{von,bis}], vorab: {von,bis}|null, minuten }
+
+// Eingetragener Termin heute, der vor dem ersten Kommen begonnen hat: Terminbeginn bis Kommen
+export function arztTerminVorKommen(abwesenheiten, tag, kommenIso) {
+  const t = (abwesenheiten || []).find((a) => a.art === 'arzt' && a.status === 'gemeldet' && a.von === tag && a.ab_uhr);
+  if (!t) return null;
+  const von = wienZeitpunkt(tag, t.ab_uhr).toISOString();
+  return von < kommenIso ? { von, bis: kommenIso } : null;
+}
+const min = (a, b) => Math.max(0, Math.floor((Date.parse(b) - Date.parse(a)) / 60000));
+
+// neuOffen: durch Stempeln verändert → muss (wieder) freigegeben werden. Bei einer genehmigten
+// Stempelkorrektur bleibt eine erteilte Freigabe bestehen, nur die Minuten werden angepasst.
+export async function arztAntragAbgleichen(db, email, tag, stempel, { antrag, vorab = null, neuOffen = false } = {}) {
+  const da = antrag === undefined ? (await ladeArztAntrag(db, email, tag))[0] || null : antrag;
+  const { arzt } = bloeckeUndPausen(spieleAb(stempel).wirksam, null);
+  const bloecke = arzt.filter((a) => !a.offen && a.bis).map(({ von, bis }) => ({ von, bis }));
+  const v = vorab || da?.nachher?.vorab || null;
+  const minuten = bloecke.reduce((s, b) => s + min(b.von, b.bis), 0) + (v ? min(v.von, v.bis) : 0);
+  const nachher = { bloecke, vorab: v, minuten };
+  if (!da) {
+    if (!minuten) return null;
+    return db.Zeitantrag.create({
+      person_email: email, tag, ziel: 'stempel', art: 'arzt', status: 'offen', vorher: {}, nachher,
+      grund: v && !bloecke.length ? 'Termin vor Arbeitsbeginn' : 'Gestempelt mit „Zum Arzt“ und „Zurück“', vorgang_id: `arzt:${tag}`,
+    });
+  }
+  if (Number(da.nachher?.minuten) === minuten && JSON.stringify(da.nachher?.bloecke) === JSON.stringify(bloecke)) return da;
+  return db.Zeitantrag.update(da.id, { nachher, ...(neuOffen && da.status !== 'offen' ? { status: 'offen', entschieden_von: null, entschieden_am: null } : {}) });
+}
+
+// ---------------------------------------------------------------------------
+// Krankenstand beenden: gestern war der letzte Tag. Begann er erst heute, wird die Meldung zurückgezogen.
+export async function krankBeenden(db, a, tag) {
+  const gestern = plusTage(tag, -1);
+  const heuteErst = a.von >= tag;
+  await db.Abwesenheit.update(a.id, heuteErst ? { status: 'zurueckgezogen', bis: a.von } : { bis: gestern });
+  if (!a.focusday_id) return;
+  const f = await db.FocusDay.get(a.focusday_id).catch(() => null);
+  if (!f) return;
+  if (heuteErst || f.day > gestern) await db.FocusDay.delete(f.id).catch(() => null);
+  else await db.FocusDay.update(f.id, { until: gestern });
 }
 
 const KONFLIKT_GRUND = 'passt nicht zum Zustand davor (Doppelklick oder zweites Fenster)';
@@ -328,10 +420,21 @@ export async function statusAntwort(db, email, einst, { jetzt = new Date() } = {
 export async function statusAbfrage(db, email, jetzt = new Date()) {
   const jetztIso = jetzt.toISOString();
   const tag = wienTag(jetztIso);
-  let lage = await ladeLage(db, email, tag);
+  let [lage, offeneNachweise] = await Promise.all([
+    ladeLage(db, email, tag),
+    db.Tagesnachweis.filter({ person_email: email, status: 'laeuft' }, '-tag', 5).catch(() => []),
+  ]);
   const modus = modusFuer(email, tag, lage.einst);
   if (!modus.neu) return { aktiv: false, jetzt: jetztIso, tag };
   if (modus.stempelt) {
+    // Gestern (oder früher) Gehen vergessen: beim ersten Öffnen danach festschreiben und zur Klärung vorlegen
+    const alte = offeneNachweise.filter((x) => x.tag < tag);
+    for (const x of alte) {
+      const st = await ladeStempel(db, email, x.tag);
+      await automatikNachziehen(db, email, x.tag, st, jetztIso, { laufende: null });
+      await nachweisNeu(db, email, x.tag, lage.einst, { jetzt });
+    }
+    if (alte.length) lage = await ladeLage(db, email, tag, { einst: lage.einst });
     const nachgezogen = await automatikNachziehen(db, email, tag, lage.stempel, jetztIso, { laufende: lage.laufende });
     const aufgeraeumt = !nachgezogen && await timerAufraeumen(db, email, jetztIso, {
       bindung: bindungAktiv(lage.einst, tag), laufende: lage.laufende, stempelHeute: lage.stempel, tag,

@@ -1,0 +1,114 @@
+{
+  "name": "Abwesenheit",
+  "type": "object",
+  "description": "Urlaub, Zeitausgleich, Krankenstand, Freistellung, Arzttermin je Person. Den Grund sehen nur die Person selbst und der Inhaber. Wird ausschliesslich serverseitig geschrieben (Funktion abwesenheit). Der fuer alle lesbare Zeitraum ohne Grund liegt in FocusDay (type abwesend) und wird von hier aus angelegt.",
+  "properties": {
+    "person_email": {
+      "type": "string",
+      "format": "email"
+    },
+    "art": {
+      "type": "string",
+      "enum": [
+        "urlaub",
+        "zeitausgleich",
+        "krank",
+        "freistellung",
+        "arzt"
+      ]
+    },
+    "anlass": {
+      "type": "string",
+      "description": "nur bei Freistellung, z. B. Pflegefreistellung"
+    },
+    "von": {
+      "type": "string",
+      "format": "date"
+    },
+    "bis": {
+      "type": "string",
+      "format": "date",
+      "description": "letzter Tag; leer = offenes Ende (Krankenstand)"
+    },
+    "ab_uhr": {
+      "type": "string",
+      "description": "HH:MM: krank nach Hause bzw. Beginn des Arzttermins"
+    },
+    "bis_uhr": {
+      "type": "string",
+      "description": "HH:MM: voraussichtliches Ende des Arzttermins"
+    },
+    "vertretung_email": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "offen",
+        "genehmigt",
+        "abgelehnt",
+        "gemeldet",
+        "zurueckgezogen"
+      ],
+      "default": "offen"
+    },
+    "entschieden_von": {
+      "type": "string"
+    },
+    "entschieden_am": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "kommentar": {
+      "type": "string"
+    },
+    "focusday_id": {
+      "type": "string"
+    },
+    "nachweis_uri": {
+      "type": "string",
+      "description": "private Datei, z. B. Krankenstandsbestaetigung"
+    },
+    "nachweis_name": {
+      "type": "string"
+    },
+    "vorgang_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "person_email",
+    "art",
+    "von",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "data.person_email": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
