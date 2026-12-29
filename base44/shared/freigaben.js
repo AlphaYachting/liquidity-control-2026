@@ -1,7 +1,7 @@
 // Freigaben zur Arbeitszeit: alles Offene sammeln und vorsortieren (rein lesend).
 // „Unauffällig“ heißt nur: Der Server hat einen Beleg oder die Änderung ist klein. Entschieden wird immer
 // von einem Menschen; die Sammelfreigabe ist dieselbe Entscheidung mit einem Klick.
-import { wienTag, wienUhr, plusTage, spieleAb, werteTagAus, darfEntscheiden, arbeitstageZwischen, urlaubsStand } from './arbeitszeitKern.js';
+import { wienTag, wienUhr, plusTage, spieleAb, bloeckeUndPausen, darfEntscheiden, arbeitstageZwischen, urlaubsStand } from './arbeitszeitKern.js';
 import { ladeStempel, ladeBuchungen, freigabeRechtVon, inhaberAbwesend } from './arbeitszeitDaten.js';
 import { stempelNachAntrag } from './arbeitszeitAntraege.js';
 
@@ -9,10 +9,16 @@ export const KLEIN_MIN = 30;
 export const HAEUFIG_AB = 4; // so viele Korrekturen in 30 Tagen fallen auf
 const NAH_MIN = 15;
 const diff = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 60000);
+// Arbeitszeit aus Stempeln; ein noch offener Block zählt bis jetzt (vorher wie nachher gleich gerechnet)
+function zeitAus(stempel, jetztIso) {
+  const { bloecke, pausen, arzt } = bloeckeUndPausen(spieleAb(stempel).wirksam, jetztIso);
+  const summe = (l) => l.reduce((x, b) => x + Math.max(0, diff(b.bis, b.von)), 0);
+  return summe(bloecke) - summe(pausen) - summe(arzt);
+}
 const mail = (v) => String(v || '').toLowerCase();
 
 // Einstufung eines Antrags. Ergebnis: { unauffaellig, warum, wirkungMin }
-export function stufeEin(antrag, { stempel = [], buchungen = [], ersterAufruf = null, anzahl30 = 0 } = {}) {
+export function stufeEin(antrag, { stempel = [], buchungen = [], ersterAufruf = null, anzahl30 = 0, jetztIso = new Date().toISOString() } = {}) {
   const n = antrag.nachher || {};
   if (antrag.art === 'arzt') {
     const min = Number(n.minuten) || 0;
@@ -22,10 +28,8 @@ export function stufeEin(antrag, { stempel = [], buchungen = [], ersterAufruf = 
   }
   const autoGehen = antrag.art === 'gehen_angeben'
     ? stempel.find((s) => s.vorgang_id === `auto:${String(antrag.vorgang_id || '').replace(/^gehen:/, '')}` && (s.status || 'gueltig') === 'gueltig') : null;
-  const spaet = '9999-12-31T00:00:00.000Z';
-  const zeit = (liste) => werteTagAus({ tag: antrag.tag, stempel: liste, jetztIso: spaet }).arbeitszeitMin || 0;
   const neu = stempelNachAntrag(stempel, { ...antrag, _autoGehenId: autoGehen?.id });
-  const wirkungMin = spieleAb(neu).konflikte.length ? null : zeit(neu) - zeit(stempel);
+  const wirkungMin = spieleAb(neu).konflikte.length ? null : zeitAus(neu, jetztIso) - zeitAus(stempel, jetztIso);
   const auff = (warum) => ({ unauffaellig: false, warum, wirkungMin });
   const ok = (warum) => ({ unauffaellig: true, warum, wirkungMin });
 
@@ -79,7 +83,7 @@ export async function freigabenListe(db, wer, einst, jetzt = new Date()) {
   const zeiten = await Promise.all(offen.map(async (a) => {
     const l = await ladeTag(a.person_email, a.tag);
     const anzahl30 = antraege.filter((x) => korrektur(x) && x.person_email === a.person_email && String(x.created_date).slice(0, 10) >= seit).length;
-    return { ...wie(a), ...stufeEin(a, { ...l, anzahl30 }) };
+    return { ...wie(a), ...stufeEin(a, { ...l, anzahl30, jetztIso: jetzt.toISOString() }) };
   }));
 
   // Urlaub, Zeitausgleich, Freistellung: mit Reststand und wer sonst noch weg ist
